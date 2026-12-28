@@ -98,3 +98,31 @@ test('modelo em branco com lacunas sai em branco',()=>{
   const x=O.organizar('DIH: __º (__/__/____) | LEITO: ___\n# ESTRATIFICAÇÃO DE RISCO\n- BAIXO RISCO PROVISÓRIO / RISCO INTERMEDIÁRIO / ALTO RISCO (ESTRATIFICADO EM __/__)\n# CULTURAS\n- URC (__/__/__): ___\n# PARECERES DE ESPECILISTA:\n-',HOJE);
   const t=O.montarTexto(x.secoes,HOJE);A.doesNotMatch(t,/_|ESPECILISTA/);A.match(x.secoes.risco,/^- GRUPO DE RISCO:/);A.equal(x.info.risco,null);A.deepEqual(x.naoClassificado,[]);
 });
+
+// ---------- cabeçalho ----------
+const cabDe=t=>O.organizar(t,HOJE);
+const campo=(cab,rot)=>(new RegExp('(?:^|\\| )'+rot+': +([^|\\n]*)').exec(cab)||['',''])[1].trim();
+test('cabeçalho: peso, altura e SC em vários formatos',()=>{
+  ['PESO: 18 KG | ALTURA: 110 CM | SC: 0,74 M2','# PESO: 18 KG | ALTURA: 110 CM | SC: 0,74','# IDENTIFICAÇÃO\nPESO: 18 KG\nALTURA: 110 CM\nSC: 0,74',
+   '# HDA: febre\nPESO: 18 KG | ALTURA: 110 CM | SC: 0,74','# HPP\n- alergias: nega\nPESO: 18 KG\nEST: 110 CM\nSC: 0,74','P: 18 kg, E: 110 cm, SC: 0,74 m²',
+   'PESO ATUAL: 18 KG ALT: 110 CM S.C.: 0,74','PESO (KG): 18 ALTURA (CM): 110 SC (M²): 0,74','PESO:\n18 KG\nALTURA:\n110 CM\nSC:\n0,74','PESO/ALTURA/SC: 18 KG / 110 CM / 0,74 M2',
+   'PESO | ALTURA | SC\n18 KG | 110 CM | 0,74','5 anos, 18 kg, 110 cm, SC 0,74 m2','Peso\t18 kg\tAltura\t110 cm\tSC\t0,74','PESO - 18 KG - ALTURA - 110 CM - SC - 0,74',
+   'PESO DE 18 KG, ESTATURA DE 110 CM, SUP. CORPÓREA DE 0,74 M²','**PESO:** 18 KG **ALTURA:** 110 CM **SC:** 0,74','PESO: 18 KG | FC: 110 | FR: 24 | ALTURA: 110 CM | SC: 0,74'
+  ].forEach(t=>{const x=cabDe(t+'\n# CULTURAS\n- HMC negativa'),c=x.secoes.cab;
+    A.match(campo(c,'PESO'),/^18( KG)?$/,t);A.match(campo(c,'ALTURA'),/^110( CM)?$/,t);A.match(campo(c,'SC'),/^0,74( M[2²])?$/,t);
+    A.deepEqual(x.naoClassificado,[],t);
+    const T=O.montarTexto(x.secoes,HOJE);A.equal((T.match(/PESO/g)||[]).length,1,t);A.equal((T.match(/ALTURA/g)||[]).length,1,t);});
+});
+test('cabeçalho: trecho enviado pelo médico preenche o campo, sem repetir a linha',()=>{
+  let s=cabDe('# X\nabc').secoes;s=O.acrescentar(s,'cab','PESO: 18 KG ALTURA 110');s=O.acrescentar(s,'cab','sc 0,74 | sexo: m');
+  A.equal(campo(s.cab,'PESO'),'18 KG');A.equal(campo(s.cab,'SC'),'0,74');A.equal(s.cab.match(/PESO/g).length,1);A.match(s.cab,/\nSEXO: M/);
+});
+test('cabeçalho: não confunde outros dados nem perde texto',()=>{
+  const x=cabDe('PACIENTE: FULANO, 12º DIH, LEITO 05, 5 ANOS\nPESO: 18,5 KG | SEXO: M\n# HDA\nPeso 18 kg na admissão, evoluiu bem\n# CONTROLES\nPESO: 17,8 KG\nFC 110 FR 24 PAM 60\n# LAB\nALT 45\n# HPP\n- PESO AO NASCER: 3 KG\n# EM USO\n- HEPARINA SC 50 UI'),s=x.secoes;
+  A.equal(campo(s.cab,'DIH'),'12º');A.equal(campo(s.cab,'LEITO'),'05');A.equal(campo(s.cab,'IDADE'),'5 ANOS');A.equal(campo(s.cab,'PESO'),'18,5 KG');A.equal(campo(s.cab,'ALTURA'),'');A.equal(campo(s.cab,'SC'),'');
+  A.match(s.hda,/18 KG NA ADMISSÃO/);A.match(s.controles,/PESO: 17,8/);A.match(s.lab,/ALT 45/);A.match(s.hpp,/NASCER: 3 KG/);A.match(s.emuso,/SC 50 UI/);
+  A.deepEqual(x.naoClassificado,['PACIENTE: FULANO','SEXO: M']);
+});
+test('reorganizar a evolução já pronta não duplica nem apaga nada',()=>{
+  A.equal(O.montarTexto(O.organizar(T,HOJE).secoes,HOJE),T);
+});

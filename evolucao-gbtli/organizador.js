@@ -67,6 +67,7 @@
     ['titulo', 'EVOLUCAO( MEDICA)?( D[AEO])?( ?- ?)?( ?(MANHA|TARDE|NOITE|DIURNA|NOTURNA|MATUTINA|UTI|UTIP|UTI PEDIATRICA|PLANTAO))+|EVOLUCAO MEDICA|EVOLUCAO(?=[ :-]*\\d{1,2}/\\d{1,2})'],
     ['evolucao', 'EVOLUCAO ?/ ?EXAME FISICO|EVOLUCAO E EXAME FISICO|EVOLUCAO( CLINICA)?'], ['exfis', 'EXAME FISICO|AO EXAME|EF'],
     ['controles', 'CONTROLES|SINAIS VITAIS|SSVV|DADOS VITAIS'], ['vm', 'VENTILACAO( MECANICA)?|SUPORTE VENTILATORIO|PARAMETROS VENTILATORIOS|VMI?'],
+    ['ident', 'IDENTIFICACAO( D[AEO] PACIENTE)?|DADOS (D[AEO] PACIENTE|PESSOAIS|GERAIS|ANTROPOMETRICOS)|ANTROPOMETRIA|CABECALHO'],
     ['condutas', 'CONDUTAS?|CDS?|PLANO TERAPEUTICO'], ['programacao', 'PROGRAMACAO|PENDENCIAS|PLANEJAMENTO|PLANO']
   ].map(([id, re]) => ({ id, re: new RegExp('^(?:' + re + ')(?![A-Z0-9])') }));
 
@@ -91,7 +92,7 @@
   }
 
   // ---------- rótulos com valor ----------
-  const CAB = [['DIH', /\bDIH\b|\bDIA DE INTERNACAO\b/], ['LEITO', /\bLEITO\b/], ['IDADE', /\bIDADE\b/], ['PESO', /\bPESO\b/], ['ALTURA', /\b(ALTURA|ESTATURA)\b/], ['SC', /\b(SC|ASC|SUPERFICIE CORPOR(AL|EA))\b/]];
+  const CAB = ['DIH', 'LEITO', 'IDADE', 'PESO', 'ALTURA', 'SC'].map(c => [c]);
   const CTRL = [['TAX', /\bTAX\b|\bT\.? ?AX\b|\bTEMP(ERATURA)?\b|\bT(?=\s*[:=]?\s*\d{2})/], ['FC', /\bFC\b/], ['FR', /\bFR\b/], ['PAM', /\bPAM\b/], ['SAT', /\bSATO2\b|\bSPO2\b|\bSAT\b\.?( ?O2)?/],
     ['DH', /\bDH\b|\bDEBITO HORARIO\b/], ['BH', /\bBH\b|\bBALANCO( HIDRICO)?\b/], ['EVAC', /\bEVAC(UAC(AO|OES))?\b|\bDEJECOES\b/]];
   const CTRL_EXTRA = [['TMAX', /\bTMAX\b|\bT MAX\b/], ['PA', /\bPA\b/], ['DU', /\bDU\b/], ['DIURESE', /\bDIURESE\b/], ['HGT', /\bHGT\b|\bDX\b|\bGLICEMIA CAPILAR\b/]];
@@ -116,6 +117,100 @@
   }
   const quantos = (txt, campos) => { const d = {}; extrair(txt, campos, d); return Object.keys(d).length; };
   const campoTxt = (rot, v) => rot + ':' + (v ? ' ' + v : '     ');
+
+  // ---------- cabeçalho ----------
+  // Rótulo, começo de valor aceitável e valor completo aceitável (este, para achar cabeçalho dentro de outra seção).
+  const UN = '(?: ?\\((?:KG|CM|M|M2|M²|ANOS)\\))?', FIM = '(?: ?\\([^)]*\\))?\\.?$', NUMD = '\\d{1,3}(?:[.,]\\d{1,3})?';
+  const LCAB = [
+    ['DIH', '(?:DATA DE INTERNACAO HOSPITALAR|DIAS? DE INTERNACAO(?: HOSPITALAR)?|D\\.?I\\.?H\\b\\.?)', '\\d', '(?:\\d{1,3} ?[ºª°O]?(?: DIAS?)?(?:[ -]*\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)'],
+    ['LEITO', '(?:LEITO|LTO)', '\\S', '[A-Z]{0,3}[ -]?\\d{1,3}[A-Z]?'],
+    ['IDADE', 'IDADE(?: ATUAL)?', '\\d', '\\d{1,2} ?(?:ANOS?|A|MESES|MES|M|DIAS?)?(?:(?: E|,)? ?\\d{1,2} ?(?:MESES|MES|M|DIAS?|D))*'],
+    ['PESO', 'PESO(?: ATUAL| CORPORAL| SECO| DE HOJE| HOJE| DO DIA| ESTIMADO| AFERIDO)?', '\\d', NUMD + ' ?(?:KG|KGS|QUILOS|G|GRAMAS)?'],
+    ['ALTURA', '(?:ALTURA|ESTATURA|COMPRIMENTO|EST|ALT)\\b\\.?(?: ATUAL)?', '\\d', NUMD + ' ?(?:CM|M|METROS?)?'],
+    ['SC', '(?:SUP(?:ERFICIE|\\.)? ?CORP(?:ORAL|OREA|\\.)?|S\\.? ?C\\b\\.?|A\\.?S\\.?C\\b\\.?|SCT|BSA)(?: TOTAL)?', '[0-3](?:[.,]\\d+)?(?![\\d/])', '[0-3](?:[.,]\\d{1,3})? ?(?:M ?2|M²)?']
+  ].map(([rot, l, ini, val]) => ({ rot, l: '(?<![A-Z0-9])' + l + UN + '(?![A-Z0-9])', ini: new RegExp('^' + ini), val: new RegExp('^' + val + FIM) }));
+  const SEPCAB = /^\s*[:;=\-–—]?\s*(?:(?:DE|EM) (?=\d))?/;
+  // Valores sem rótulo, aceitos só quando ocupam o trecho inteiro entre vírgulas ou barras.
+  const SOLTOS = [
+    ['DIH', /^(\d{1,3} ?[ºª°O]?) ?(?:DIH|DIAS? DE INTERNACAO(?: HOSPITALAR)?)$/], ['IDADE', /^(\d{1,2} ?ANOS?(?:(?: E|,)? ?\d{1,2} ?(?:MESES|MES|M))?|\d{1,2} ?MESES)$/],
+    ['PESO', /^(?:PC?\.? ?[:=]? ?)?(\d{1,3}(?:[.,]\d{1,3})? ?KGS?)$/], ['ALTURA', /^(?:[EA]\.? ?[:=]? ?)?(\d{2,3}(?:[.,]\d)? ?CM|[01][.,]\d{1,2} ?M)$/], ['SC', /^([0-2][.,]\d{1,3} ?(?:M ?2|M²))$/]
+  ];
+  const igual = (a, b) => norm(a).replace(/\s/g, '') === norm(b).replace(/\s/g, '');
+  const guardaCab = (v, rot, x) => { if (!v[rot]) v[rot] = x; else if (!v[rot].split(' / ').some(y => igual(y, x))) v[rot] += ' / ' + x; };
+  const GRUPO = new RegExp('^(' + LCAB.map(c => c.l).join('|') + ')(?:\\s*[/|,;\\t]\\s*(?:' + LCAB.map(c => c.l).join('|') + '))*\\s*[:;=\\-–]?\\s*');
+  /** "PESO/ALTURA/SC: 18 / 110 / 0,74" (ou um rótulo só): pares, se a quantidade e o formato baterem. */
+  function grupoCab(l) {
+    const n = norm(l), m = GRUPO.exec(n); if (!m) return null;
+    const rot = []; LCAB.forEach(c => { const x = new RegExp(c.l).exec(m[0]); if (x) rot.push({ c, i: x.index }); });
+    rot.sort((a, b) => a.i - b.i);
+    const resto = l.slice(m[0].length).trim(); if (!resto) return { rot, pares: null };
+    if (rot.length === 1 && /^(ALT|EST)\b/.test(n) && !/ ?(CM|M)\b/.test(norm(resto))) return { rot, pares: null };
+    const vs = rot.length === 1 ? [resto] : resto.split(/\s*[\/|;\t]\s*|\s{2,}|,\s+/).map(x => x.trim()).filter(Boolean);
+    return { rot, pares: vs.length === rot.length && rot.every((x, k) => x.c.val.test(norm(vs[k]))) ? rot.map((x, k) => [x.c.rot, vs[k]]) : null };
+  }
+  /** Lê uma linha de cabeçalho: { pares, controles, sobra, comeca } ou null se não houver dado de cabeçalho. */
+  function lerCab(linha) {
+    const l = semBullet(linha), n = norm(l), g = grupoCab(l);
+    if (g && g.pares) return { pares: g.pares, controles: [], sobra: [], comeca: true };
+    const ach = [], pares = [], controles = [], sobra = [];
+    LCAB.forEach(c => { for (const m of n.matchAll(new RegExp(c.l, 'g'))) {
+      const f = m.index + m[0].length, sep = SEPCAB.exec(n.slice(f))[0], dep = n.slice(f + sep.length);
+      const vazio = /[:;=]/.test(sep) && (!dep || /^[|\/_]/.test(dep) || LCAB.some(o => new RegExp('^' + o.l).test(dep)));
+      if (!vazio && !(c.ini.test(dep) && (c.rot !== 'LEITO' || /[:;=]/.test(sep) || /^[A-Z]{0,2}-?\d/.test(dep)))) continue;
+      ach.push({ c, m: m[0], i: m.index, f: f + sep.length });
+    } });
+    // "ALT" também é TGP: só vale com unidade de altura ou ao lado de peso/SC.
+    const cab = ach.filter(a => !/^(ALT|EST)\b/.test(a.m) || /^\d[\d.,]* ?(CM|M)\b/.test(n.slice(a.f)) || ach.some(b => b.c.rot === 'PESO' || b.c.rot === 'SC'));
+    const rots = cab.slice();
+    if (cab.length) CTRL.concat(CTRL_EXTRA).forEach(([rot, re]) => { for (const m of n.matchAll(new RegExp(re.source, 'g'))) {
+      const f = m.index + m[0].length;
+      if (/^\s*([:=]|\d)/.test(n.slice(f)) && !cab.some(a => m.index < a.f && f > a.i)) rots.push({ ctrl: rot, i: m.index, f });
+    } });
+    rots.sort((a, b) => a.i - b.i || b.f - a.f);
+    const uso = rots.filter((a, k) => !rots.slice(0, k).some(b => b.f > a.i));
+    const soltos = t => t.split(/\s*(?:\||\/\/|;|\t|\s[-–]\s|(?<!\d),|,(?!\d))\s*/).forEach(x => {
+      x = x.trim(); if (!x || /^[\s|,;\/\-–]+$/.test(x)) return;
+      const q = norm(x), a = SOLTOS.find(y => y[1].test(q));
+      if (a) { const val = a[1].exec(q)[1], k = q.indexOf(val); pares.push([a[0], x.slice(k, k + val.length)]); } else sobra.push(x);
+    });
+    const antes = uso.length ? l.slice(0, uso[0].i) : l;
+    soltos(antes);
+    uso.forEach((a, k) => {
+      let v = l.slice(a.f, uso[k + 1] ? uso[k + 1].i : l.length);
+      if (a.ctrl) { v = v.replace(/^\s*[:=]?\s*/, '').replace(/[\s|,;\/]+$/, ''); if (v) controles.push(a.ctrl + ': ' + v); return; }
+      // Outro campo desconhecido no meio ("18 KG | SEXO: M") não faz parte do valor.
+      const corte = /\s*(?:\||\/\/|\t)\s*(?=\S)|[\s,;]+(?=[A-Z][A-Z .]{2,}:)/.exec(norm(v));
+      if (corte) { soltos(v.slice(corte.index + corte[0].length)); v = v.slice(0, corte.index); }
+      // "LEITO 05, 5 ANOS": o que vem depois da vírgula é outro dado.
+      const vir = /,\s+/.exec(v);
+      if (vir && !a.c.val.test(norm(v.trim())) && a.c.val.test(norm(v.slice(0, vir.index).trim()))) { soltos(v.slice(vir.index + vir[0].length)); v = v.slice(0, vir.index); }
+      v = v.replace(/^[\s|_]+|[\s|,;\/\-–_]+$/g, '');
+      if (v && !SO_UNIDADE.test(norm(v))) pares.push([a.c.rot, v]);
+    });
+    if (!pares.length) return null;
+    // Sem rótulo nenhum, "18 kg" sozinho só conta se a linha for feita desses valores.
+    if (sobra.length && antes.trim() && !uso.length && pares.length < 2) return null;
+    return { pares, controles, sobra, comeca: !!uso.length && !antes.trim() && !uso[0].ctrl };
+  }
+  /** Linha que é inteira de cabeçalho, mesmo dentro de outra seção. Valor divergente do já lido fica onde está. */
+  function cabInteiro(l, cab) {
+    const x = lerCab(l);
+    return x && x.comeca && !x.sobra.length && x.pares.every(([rot, v]) => LCAB.find(c => c.rot === rot).val.test(norm(v)) && (!cab[rot] || cab[rot].split(' / ').some(y => igual(y, v)))) ? x : null;
+  }
+  /** Junta rótulo de cabeçalho sozinho na linha com o valor da linha seguinte. */
+  function juntarCab(texto) {
+    const ls = texto.split('\n'), out = [];
+    for (let i = 0; i < ls.length; i++) {
+      const g = grupoCab(semBullet(ls[i]));
+      if (g && !g.pares && g.rot.length && !norm(semBullet(ls[i])).replace(GRUPO, '')) {
+        let j = i + 1; while (j < ls.length && !ls[j].trim()) j++;
+        const junto = j < ls.length && semBullet(ls[i]).replace(/[\s:;=\-–]+$/, '') + ': ' + ls[j].trim(), x = junto && grupoCab(junto);
+        if (x && x.pares) { out.push(junto); i = j; continue; }
+      }
+      out.push(ls[i]);
+    }
+    return out.join('\n');
+  }
 
   /** Linha só com rótulos do modelo e sem valor: descartada, porque o modelo a recria. */
   const ROTULOS = [];
@@ -306,10 +401,11 @@
 
   // ---------- principal ----------
   function organizar(texto, hojePC) {
-    texto = (texto || '').normalize('NFC').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').replace(/[\u200b\ufeff]/g, '')
+    texto = (texto || '').normalize('NFC').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').replace(/[\u200b\ufeff]/g, '').replace(/\*\*/g, '')
       .replace(/[ \t]*\(_[_\/ ]*\)/g, '').replace(/_{2,}(\/_+)*[ºª%]?/g, '') // lacunas do modelo em branco
       .replace(/([^\n#])[ \t]*(#+[ \t]*[A-Za-zÀ-ú])/g, '$1\n$2')
       .replace(/([.;]|\s{2}|\/\/)[ \t]*(?=(?:HD|HDA|HPP|MUC|CD|EF|DISPOSITIVOS|CULTURAS|CONDUTAS?|CONTROLES|PARECERES|PROGRAMA[ÇC][ÃA]O|EXAME F[ÍI]SICO|SINAIS VITAIS)\s*:)/g, '$1\n');
+    texto = juntarCab(texto);
     const cx = {}, nc = [], cab = {}; SECOES.forEach(s => { cx[s.id] = []; });
     let atual = null, desc = null, data = null;
     const titulos = texto.split('\n').map(l => acharTitulo(l, null)).filter(t => t && t.id === 'titulo');
@@ -317,9 +413,11 @@
     const hoje = data || hojePC;
     const d = lerD1(texto, hoje);
 
+    const usarCab = c => { c.pares.forEach(([rot, v]) => guardaCab(cab, rot, v)); if (c.controles.length) cx.controles.push(c.controles.join(' // ')); };
     const solto = l => {
       if (linhaVazia(l)) return;
-      if (quantos(l, CTRL) < 2) { const r = extrair(l, CAB, cab); if (!r) return; l = r; }
+      const c = lerCab(l);
+      if (c) { usarCab(c); if (!c.sobra.length) return; l = c.sobra.join(', '); }
       const o = orfa(l); if (o) cx[o].push(l); else nc.push(l.trim());
     };
     const guardar = l => {
@@ -340,6 +438,8 @@
     };
     const autos = [];
     texto.split('\n').forEach(l => {
+      const c = (atual !== null || desc !== null || /^\s*#/.test(l)) && cabInteiro(l, cab);
+      if (c) return usarCab(c);
       const t = acharTitulo(l, atual);
       if (!t) { if (desc !== null) { if (l.trim()) nc[desc] += '\n' + l.trim(); } else guardar(l); return; }
       if (t.desconhecido !== undefined) { if (!t.desconhecido) return; desc = nc.push(t.desconhecido) - 1; return; }
@@ -349,6 +449,7 @@
         const r = t.resto.replace(/\d{1,2}\/\d{1,2}(\/\d{2,4})?/, '').replace(/^[\s:()–—-]+|[\s:()–—-]+$/g, '');
         if (r) guardar(r); return;
       }
+      if (t.id === 'ident') { atual = null; if (t.resto) guardar(t.resto); return; }
       if (t.id === 'exfis') { atual = 'evolucao'; cx.evolucao.push('AO EXAME: ' + t.resto); return; }
       atual = t.id; if (t.resto) guardar(t.resto);
     });
@@ -382,7 +483,15 @@
   }
   function acrescentar(secoes, id, trecho) {
     const s = { ...secoes };
-    if (id === 'cab') { s.cab += '\n' + caixa(trecho); return s; }
+    if (id === 'cab') { // preenche os campos do cabeçalho em vez de repetir a linha
+      const v = {}, extra = [];
+      juntarCab(s.cab + '\n' + trecho).split('\n').forEach(l => {
+        if (linhaVazia(l)) return; const c = lerCab(l);
+        if (!c) return extra.push(l.trim());
+        c.pares.forEach(([rot, x]) => guardaCab(v, rot, x)); if (c.sobra.length + c.controles.length) extra.push(c.sobra.concat(c.controles).join(' | '));
+      });
+      s.cab = [montarCab(v)].concat(extra.map(caixa)).join('\n'); return s;
+    }
     if (id === 'acomp') { s.acomp = '- ' + caixa(trecho).split('\n').join('\n- ') + '\n' + s.acomp; return s; }
     s[id] = montarSecao(id, s[id].split('\n').concat(trecho.split('\n').map(l => DEF[id].livre || id === 'controles' ? l : '- ' + semBullet(l))));
     return s;
