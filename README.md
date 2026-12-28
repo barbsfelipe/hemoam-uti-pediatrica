@@ -5,6 +5,7 @@ Painel único de ferramentas internas da UTI Pediátrica do HEMOAM:
 - [ISBAR](https://barbsfelipe.github.io/hemoam-uti-pediatrica/isbar/) — comunicação estruturada de passagem de plantão
 - [Visita Multiprofissional](https://barbsfelipe.github.io/hemoam-uti-pediatrica/visita-multi/) — checklist da visita multi por leito
 - [Admissão](https://barbsfelipe.github.io/hemoam-uti-pediatrica/admissao/) — ferramenta de admissão e evolução
+- [Modelo de evolução GBTLI](https://barbsfelipe.github.io/hemoam-uti-pediatrica/evolucao-gbtli/) — organiza a evolução colada (sem IA) e mostra os alertas da indução. Prazos e critérios em `evolucao-gbtli/protocolo.js`; testes: `node --test evolucao-gbtli/testes/*.test.js`
 
 Cada ferramenta é uma cópia independente e autocontida (sem backend, sem
 dependências externas). Editar uma ferramenta aqui não afeta os

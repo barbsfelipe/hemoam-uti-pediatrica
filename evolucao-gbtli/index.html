@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modelo de evolução GBTLI — HEMOAM</title>
+<link rel="icon" type="image/png" href="favicon-32.png" sizes="32x32">
+<link rel="icon" type="image/png" href="favicon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root { --navy:#1f3864; --garnet:#5c1f2e; --ink:#152238; --muted:#566070; --linha:#d9dee7; --fundo:#f3f5f9; --amb:#8a5300; --verde:#1d6b45; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--fundo); color:var(--ink); font:15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+  .hub-back { background:#1f3864; padding:6px 16px; font-family:Arial, Helvetica, sans-serif; }
+  .hub-back a { color:#fff; text-decoration:none; font-size:13px; font-weight:bold; }
+  .hub-back a:hover { text-decoration:underline; }
+  main { max-width:1320px; margin:0 auto; padding:18px 20px 60px; }
+  h1 { font-size:22px; margin:0; color:var(--navy); }
+  h2 { font-size:15px; margin:0; }
+  .sub { color:var(--muted); font-size:14px; margin:2px 0 14px; }
+  [hidden] { display:none !important; }
+  .painel { background:#fff; border:1px solid var(--linha); border-radius:10px; padding:14px; }
+  textarea, input, select, button { font:inherit; color:inherit; }
+  textarea { width:100%; border:1px solid #b9c2d0; border-radius:7px; padding:9px 11px; background:#fff; resize:vertical; }
+  #entrada { min-height:300px; }
+  input, select { border:1px solid #b9c2d0; border-radius:6px; padding:6px 8px; background:#fff; max-width:100%; }
+  :focus-visible { outline:3px solid #7fa3dd; outline-offset:1px; }
+  button { border:1px solid var(--navy); border-radius:7px; padding:9px 16px; background:#fff; color:var(--navy); font-weight:700; cursor:pointer; }
+  button.pri { background:var(--navy); color:#fff; }
+  button:hover { filter:brightness(.95); }
+  .acoes { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:12px; }
+  .aviso { border-left:4px solid var(--amb); background:#fdf3e1; padding:9px 12px; border-radius:0 7px 7px 0; margin-bottom:10px; }
+  .dados { display:flex; flex-wrap:wrap; gap:12px 18px; align-items:flex-end; margin-bottom:12px; }
+  .dados label, .crit label { display:grid; gap:3px; font-size:13px; font-weight:700; color:var(--muted); }
+  .dados input, .dados select, .crit input, .crit select { font-weight:400; color:var(--ink); font-size:15px; }
+  .dia { font-size:26px; font-weight:800; color:var(--navy); line-height:1.1; }
+  .dia small { display:block; font-size:12.5px; font-weight:600; color:var(--muted); }
+  .colunas { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,400px); gap:16px; align-items:start; }
+  aside { position:sticky; top:10px; max-height:calc(100vh - 20px); overflow:auto; display:grid; gap:10px; }
+  .sec { border:1px solid var(--linha); border-radius:9px; background:#fff; margin-bottom:9px; }
+  .sec.falta { border-color:#d9a441; }
+  .sec > label { display:flex; justify-content:space-between; gap:10px; padding:8px 12px 5px; font-size:13px; font-weight:800; color:var(--navy); }
+  .sec > label span { font-weight:600; color:var(--amb); white-space:nowrap; }
+  .sec > label span.ok { color:var(--verde); }
+  .sec textarea { border:0; border-top:1px solid var(--linha); border-radius:0 0 9px 9px; resize:none; overflow:hidden; display:block; font-size:14px; }
+  .barra { position:sticky; bottom:0; background:rgba(243,245,249,.96); padding:10px 0; border-top:1px solid var(--linha); margin-top:0; }
+  .al { background:#fff; border:1px solid var(--linha); border-left:5px solid var(--cor); border-radius:8px; padding:10px 12px; }
+  .al .n { font-size:12px; font-weight:800; color:var(--cor); }
+  .al ul { margin:6px 0 0; padding-left:18px; font-size:14px; }
+  .al li { margin-bottom:3px; }
+  .critico { --cor:#a3122c; background:#fdf0f2; } .atrasado { --cor:#8a5300; } .hoje { --cor:#1f3864; } .proximo { --cor:#4d6b62; }
+  #caixa-nc { border-color:#d9a441; margin-bottom:12px; }
+  .nc { border-top:1px solid var(--linha); padding:8px 0; display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:8px; align-items:center; }
+  .nc div { white-space:pre-wrap; overflow-wrap:anywhere; }
+  .nc button { padding:6px 10px; font-weight:600; }
+  .crit { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:8px; }
+  .crit input, .crit select { width:100%; }
+  .crit small { font-weight:400; }
+  details summary { cursor:pointer; font-weight:700; color:var(--navy); }
+  .datas { display:grid; grid-template-columns:auto 1fr; gap:6px 12px; align-items:center; margin-top:8px; }
+  .nota { font-size:13px; color:var(--muted); margin:8px 0 0; }
+  @media (max-width:900px) { .colunas { grid-template-columns:minmax(0,1fr); } aside { position:static; max-height:none; order:-1; } main { padding:14px 12px 40px; } .nc { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="hub-back no-print"><a href="../">← Painel HEMOAM UTI Pediátrica</a></div>
+<main>
+  <h1>Modelo de evolução GBTLI</h1>
+  <p class="sub">Protocolo GBTLI 2021, fase de indução. O texto não sai deste computador e não fica salvo.</p>
+
+  <section id="passo1" class="painel">
+    <label for="entrada"><h2>Cole a evolução com os dados do dia</h2></label>
+    <textarea id="entrada" spellcheck="false" style="margin-top:8px"></textarea>
+    <div class="acoes"><button class="pri" id="organizar">Organizar</button></div>
+  </section>
+
+  <section id="passo2" hidden>
+    <div id="avisos" role="status"></div>
+    <div class="dados painel">
+      <div class="dia" id="dia" aria-live="polite"></div>
+      <label>Início da indução (D1)<input type="date" id="d1"></label>
+      <label>Data da evolução<input type="date" id="data"></label>
+      <label>Risco<select id="risco">
+        <option value="">Não informado</option><option value="baixo">Baixo</option><option value="baixo-provisorio">Baixo provisório</option>
+        <option value="baixo-verdadeiro">Baixo verdadeiro</option><option value="intermediario">Intermediário</option><option value="alto">Alto</option></select></label>
+    </div>
+    <div class="colunas">
+      <div>
+        <div id="caixa-nc" class="painel"><h2>Não classificado</h2><p class="nota" style="margin:2px 0 8px">Estes trechos não entram na cópia. Escolha a seção ou descarte.</p><div id="nc"></div></div>
+        <div id="secoes"></div>
+        <div class="acoes barra">
+          <button class="pri" id="copiar">Copiar evolução</button>
+          <button id="nova">Nova evolução</button>
+          <span id="situacao" role="status"></span>
+        </div>
+      </div>
+      <aside aria-label="Alertas do protocolo">
+        <h2>Alertas do protocolo</h2>
+        <div id="alertas" style="display:grid;gap:10px"></div>
+        <div class="painel" id="painel-crit"><h2>Critérios lidos do texto</h2><div class="crit" id="crit"></div></div>
+        <details class="painel"><summary>Datas das etapas</summary><div class="datas" id="datas"></div>
+          <p class="nota">Se a quimioterapia foi adiada, mude só a etapa afetada e confirme as seguintes com a hematologia.</p></details>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<script src="protocolo.js"></script>
+<script src="organizador.js"></script>
+<script>
+(function () {
+  const P = Protocolo, O = Organizador, $ = id => document.getElementById(id);
+  const NIVEL = { critico: 'Muda conduta', atrasado: 'Atrasado ou sem registro', hoje: 'Fazer hoje', proximo: 'A seguir' };
+  const CRIT = [['leuco', 'Leucócitos'], ['neutro', 'Neutrófilos'], ['brt', 'Bilirrubina total'], ['brd', 'Bilirrubina direta'],
+    ['mucosite', 'Mucosite severa'], ['infeccao', 'Tiflite, choque séptico ou varicela'], ['lcrD12', 'Indicação de LCR no D12']];
+  let e = null, manual = {};
+  const hojePC = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  const el = (t, p, ...f) => { const x = Object.assign(document.createElement(t), p || {}); x.append(...f); return x; };
+  const ajusta = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
+
+  function organizar() {
+    const texto = $('entrada').value;
+    if (!texto.trim()) { $('entrada').focus(); return; }
+    const r = O.organizar(texto, hojePC());
+    e = { secoes: r.secoes, nc: r.naoClassificado, info: r.info, datas: r.info.datas, d1: r.info.d1, data: r.info.data };
+    manual = {};
+    $('d1').value = e.d1 || ''; $('data').value = e.data; $('risco').value = r.info.risco || '';
+    $('passo1').hidden = true; $('passo2').hidden = false;
+    desenhar(); window.scrollTo(0, 0);
+  }
+  function desenhar() {
+    const s = $('secoes'); s.textContent = '';
+    O.SECOES.forEach(d => {
+      const t = el('textarea', { id: 's-' + d.id, value: e.secoes[d.id], spellcheck: false, rows: 1 });
+      t.addEventListener('input', () => { e.secoes[d.id] = t.value; ajusta(t); recalcular(); });
+      const rot = el('label', { htmlFor: t.id }, d.titulo || 'IDENTIFICAÇÃO', el('span'));
+      s.append(el('div', { className: 'sec', id: 'c-' + d.id }, rot, t));
+      ajusta(t);
+    });
+    naoClassificado(); etapas(); recalcular();
+  }
+  function naoClassificado() {
+    $('caixa-nc').hidden = !e.nc.length; $('nc').textContent = '';
+    e.nc.forEach((trecho, i) => {
+      const sel = el('select', { ariaLabel: 'Mover para a seção' }, el('option', { value: '', textContent: 'Mover para...' }));
+      O.SECOES.forEach(d => sel.append(el('option', { value: d.id, textContent: d.titulo || 'IDENTIFICAÇÃO' })));
+      sel.addEventListener('change', () => { e.secoes = O.acrescentar(e.secoes, sel.value, trecho); e.nc.splice(i, 1); desenhar(); });
+      const b = el('button', { type: 'button', textContent: 'Descartar' });
+      b.addEventListener('click', () => { e.nc.splice(i, 1); naoClassificado(); recalcular(); });
+      $('nc').append(el('div', { className: 'nc' }, el('div', { textContent: trecho }), sel, b));
+    });
+  }
+  function etapas() {
+    $('datas').textContent = '';
+    P.DIAS.forEach(n => {
+      const x = el('input', { type: 'date', value: e.datas[n] || '', id: 'dt-' + n });
+      x.addEventListener('change', () => { if (!x.value) { x.value = e.datas[n] || ''; return; } e.datas = { ...e.datas, [n]: x.value }; reaplicar(); });
+      $('datas').append(el('label', { htmlFor: x.id, textContent: 'D' + n }), x);
+    });
+  }
+  function reaplicar() { e.secoes = O.atualizarProtocolo(e.secoes, e.datas, e.data, e.d1); desenhar(); }
+
+  function recalcular() {
+    const d = O.lerDados(e.secoes, e.data), crit = { ...d.crit };
+    Object.keys(manual).forEach(k => { crit[k] = manual[k]; });
+    const risco = $('risco').value || null;
+    const lista = P.alertas({ d1: e.d1, hoje: e.data, datas: e.datas, risco, crit, drm: d.drm, registros: d.registros, tropSemHora: d.tropSemHora, corticoide: d.corticoide, texto: d.texto });
+    const a = $('alertas'); a.textContent = '';
+    if (!e.d1) a.append(el('div', { className: 'al critico' }, el('div', { className: 'n', textContent: 'Falta o D1' }),
+      el('div', { textContent: 'Informe a data de início da indução para calcular os alertas.' })));
+    lista.forEach(x => a.append(el('div', { className: 'al ' + x.nivel }, el('div', { className: 'n', textContent: NIVEL[x.nivel] }),
+      el('strong', { textContent: x.titulo }), el('ul', {}, ...x.itens.map(i => el('li', { textContent: i }))))));
+
+    $('dia').textContent = '';
+    if (e.d1) { const n = P.dif(e.data, e.d1) + 1; $('dia').append(n >= 1 ? 'D' + n : 'Antes do D1', el('small', { textContent: 'da indução' })); }
+    else $('dia').append('D?', el('small', { textContent: 'informe o D1' }));
+
+    // critérios: só aparecem quando podem mudar a conduta
+    const perto = e.d1 && ((x => x >= 0 && x <= 2)(P.dif(e.datas[12], e.data)) || (x => x >= 0 && x <= 2)(P.dif(e.datas[26], e.data)));
+    $('painel-crit').hidden = !perto;
+    if (perto && !$('crit').contains(document.activeElement)) {
+      $('crit').textContent = '';
+      CRIT.forEach(([k, nome]) => {
+        const v = crit[k] === undefined || crit[k] === null ? '' : crit[k], numero = ['leuco', 'neutro', 'brt', 'brd'].includes(k);
+        const c = numero ? el('input', { type: 'number', min: 0, step: 'any', value: v })
+          : el('select', {}, el('option', { value: '', textContent: 'Não informado' }), el('option', { value: 'nao', textContent: 'Não' }), el('option', { value: 'sim', textContent: 'Sim' }));
+        if (!numero) c.value = v;
+        c.addEventListener(numero ? 'input' : 'change', () => { manual[k] = c.value === '' ? null : numero ? +c.value : c.value; recalcular(); });
+        const de = k in manual ? 'corrigido por você' : v === '' ? 'não encontrado' : numero ? (d.origem[k] ? 'de ' + P.br(d.origem[k]) : 'sem data no texto') : 'lido do texto';
+        $('crit').append(el('label', {}, nome, c, el('small', { textContent: de })));
+      });
+    }
+
+    let total = 0;
+    O.SECOES.forEach(s => {
+      const n = O.pendencias(s.id, e.secoes[s.id], e.data); total += n;
+      $('c-' + s.id).classList.toggle('falta', n > 0);
+      const m = $('c-' + s.id).querySelector('span'); m.textContent = n ? (n === 1 ? 'falta 1 campo' : 'faltam ' + n + ' campos') : 'completo'; m.className = n ? '' : 'ok';
+    });
+    $('situacao').textContent = (total ? (total === 1 ? 'Falta 1 campo' : 'Faltam ' + total + ' campos') : 'Nenhum campo em branco') +
+      (e.nc.length ? '. ' + e.nc.length + (e.nc.length === 1 ? ' trecho não classificado fica' : ' trechos não classificados ficam') + ' fora da cópia' : '');
+    avisos();
+  }
+  function avisos() {
+    const l = [], hoje = hojePC();
+    if (e.data !== hoje) l.push('Este texto é de ' + P.br(e.data) + ', e hoje é ' + P.br(hoje) + '. Os alertas usam a data da evolução.');
+    if (!e.d1 && e.info.d1Opcoes.length > 1) l.push('Encontrei mais de uma data de início da indução: ' + e.info.d1Opcoes.map(P.br).join(' e ') + '. Informe a correta.');
+    if (e.info.d1Calculado && e.d1 === e.info.d1) l.push('O texto não traz a data do D1. Calculei ' + P.br(e.d1) + ' pelo dia de protocolo citado. Confira.');
+    if (!e.info.citaGBTLI) l.push('O texto não cita o protocolo GBTLI. Confirme se o paciente está nele.');
+    $('avisos').textContent = ''; l.forEach(t => $('avisos').append(el('div', { className: 'aviso', textContent: t })));
+  }
+  async function copiar() {
+    const t = O.montarTexto(e.secoes, e.data); let ok = false;
+    try { await navigator.clipboard.writeText(t); ok = true; } catch (x) {
+      const a = el('textarea', { value: t }); document.body.append(a); a.select(); try { ok = document.execCommand('copy'); } catch (y) { ok = false; } a.remove();
+    }
+    $('copiar').textContent = ok ? 'Copiado' : 'Não foi possível copiar'; setTimeout(() => { $('copiar').textContent = 'Copiar evolução'; }, 2000);
+  }
+
+  $('organizar').addEventListener('click', organizar);
+  $('copiar').addEventListener('click', copiar);
+  let armado = 0;
+  $('nova').addEventListener('click', () => {
+    if (Date.now() - armado > 4000) { armado = Date.now(); $('nova').textContent = 'Clique de novo para apagar'; setTimeout(() => { $('nova').textContent = 'Nova evolução'; }, 4000); return; }
+    armado = 0; e = null; $('entrada').value = ''; $('passo1').hidden = false; $('passo2').hidden = true; $('entrada').focus();
+  });
+  $('d1').addEventListener('change', () => { e.d1 = $('d1').value || null; e.datas = P.calendario(e.d1); reaplicar(); });
+  $('data').addEventListener('change', () => { e.data = $('data').value || hojePC(); $('data').value = e.data; reaplicar(); });
+  $('risco').addEventListener('change', () => {
+    const r = $('risco').value; if (r) { e.secoes.risco = '- ' + O.NOME_RISCO[r]; desenhar(); } else recalcular();
+  });
+  window.addEventListener('resize', () => document.querySelectorAll('#secoes textarea').forEach(ajusta));
+  window.addEventListener('beforeunload', ev => { if (e || $('entrada').value.trim()) { ev.preventDefault(); ev.returnValue = ''; } });
+})();
+</script>
+</body>
+</html>
