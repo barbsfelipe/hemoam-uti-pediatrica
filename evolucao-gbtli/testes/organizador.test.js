@@ -209,3 +209,10 @@ test('DIH nunca sai na evolução; a data vai para a cronologia só se ela não 
   [a,b,c].forEach(x=>{A.doesNotMatch(O.montarTexto(x.secoes,HOJE),/DIH|DI UTIP/);A.deepEqual(x.naoClassificado,[]);});
   A.equal(a.secoes.cronologia,'- INTERNAÇÃO HOSPITALAR 10/03/2026 - ATUAL');A.equal(b.secoes.cronologia,'- ENFERMARIA 09/03/26 - ATUAL');
 });
+test('dias de internação: outras formas também saem; no meio de frase só avisa',()=>{
+  ['6º DIH, 1º DI UTIP','6º DIA DE INTERNAÇÃO HOSPITALAR','1º DIA DE UTI','D6 DE INTERNAÇÃO','D1 DE UTI','DIH: D6','DI UTIP: D1','D.I.H.: 6','# DIAGNÓSTICOS ATUAIS\n- 6º DIH\n- NEUTROPENIA'].forEach(t=>{
+    const x=cabDe(t);A.doesNotMatch(O.montarTexto(x.secoes,HOJE),/DIH|D\.I|DI UTI|DE UTI|DIA DE|D\d DE/,t);A.deepEqual(x.naoClassificado,[],t);A.equal(x.fora.length,1,t);});
+  const y=cabDe('# EVOLUÇÃO/EXAME FÍSICO\nPACIENTE NO 6º DIH, ESTÁVEL\nHÁ 6 DIAS DE FEBRE');
+  A.match(y.secoes.evolucao,/NO 6º DIH, ESTÁVEL/);A.match(O.conferir(y.secoes,HOJE,y.info.datas,y.info).join(),/6º DIH/);
+  A.match(cabDe('# EM USO\n- CEFEPIME D6').secoes.emuso,/CEFEPIME D6/);
+});

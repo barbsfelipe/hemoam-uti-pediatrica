@@ -127,13 +127,13 @@
   // Rótulo, começo de valor aceitável e valor completo aceitável (este, para achar cabeçalho dentro de outra seção).
   const UN = '(?: ?\\((?:KG|CM|M|M2|M²|ANOS)\\))?', FIM = '(?: ?\\([^)]*\\))?\\.?$', NUMD = '\\d{1,3}(?:[.,]\\d{1,3})?';
   const LCAB = [
-    ['DIH', '(?:DATA DE INTERNACAO HOSPITALAR|DIAS? DE INTERNACAO(?: HOSPITALAR)?|D\\.?I\\.?H\\b\\.?)', '\\d', '(?:\\d{1,3} ?[ºª°O]?(?: DIAS?)?(?:[ -]*\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)'],
+    ['DIH', '(?:DATA DE INTERNACAO HOSPITALAR|DIAS? DE INTERNACAO(?: HOSPITALAR)?|D\\.?I\\.?H\\b\\.?)', '(?:D ?)?\\d', '(?:(?:D ?)?\\d{1,3} ?[ºª°O]?(?: DIAS?)?(?:[ -]*\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)'],
     ['LEITO', '(?:LEITO|LTO)', '\\S', '[A-Z]{0,3}[ -]?\\d{1,3}[A-Z]?'],
     ['IDADE', 'IDADE(?: ATUAL)?', '\\d', '\\d{1,2} ?(?:ANOS?|A|MESES|MES|M|DIAS?)?(?:(?: E|,)? ?\\d{1,2} ?(?:MESES|MES|M|DIAS?|D))*'],
     ['PESO', 'PESO(?: ATUAL| CORPORAL| SECO| DE HOJE| HOJE| DO DIA| ESTIMADO| AFERIDO)?', '\\d', NUMD + ' ?(?:KG|KGS|QUILOS|G|GRAMAS)?'],
     ['ALTURA', '(?:ALTURA|ESTATURA|COMPRIMENTO|EST|ALT)\\b\\.?(?: ATUAL)?', '\\d', NUMD + ' ?(?:CM|M|METROS?)?'],
     ['SC', '(?:SUP(?:ERFICIE|\\.)? ?CORP(?:ORAL|OREA|\\.)?|S\\.? ?C\\b\\.?|A\\.?S\\.?C\\b\\.?|SCT|BSA)(?: TOTAL)?', '[0-3](?:[.,]\\d+)?(?![\\d/])', '[0-3](?:[.,]\\d{1,3})? ?(?:M ?2|M²)?'],
-    ['DI UTIP', '(?:DI ?(?:NA |DA )?UTI(?:P\\b| PED[A-Z]*)?|DIAS? DE (?:INTERNACAO (?:NA |EM |DE ))?UTI(?:P\\b| PED[A-Z]*)?)', '\\d', '\\d{1,3} ?[ºª°O]?(?: DIAS?)?'],
+    ['DI UTIP', '(?:DI ?(?:NA |DA )?UTI(?:P\\b| PED[A-Z]*)?|DIAS? DE (?:INTERNACAO (?:NA |EM |DE ))?UTI(?:P\\b| PED[A-Z]*)?)', '(?:D ?)?\\d', '(?:D ?)?\\d{1,3} ?[ºª°O]?(?: DIAS?)?'],
     ['SEXO', 'SEXO', '[MF]', '(?:M|F|MASC[A-Z]*|FEM[A-Z]*)'],
     ['PESO DA ADMISSÃO NA UTI', 'PESO (?:DA|DE|NA) ADMISSAO(?: (?:NA|DA|EM) UTI(?:P\\b| PED[A-Z]*)?)?', '\\d', NUMD + ' ?(?:KG)?'],
     ['PCAL', '(?:PESO CALORICO|P\\.? ?CAL)', '\\d', NUMD + ' ?(?:KG|KCAL(?:/KG)?(?:/DIA)?)?'],
@@ -142,7 +142,8 @@
   const SEPCAB = /^\s*[:;=\-–—]?\s*(?:(?:DE|EM) (?=\d))?/;
   // Valores sem rótulo, aceitos só quando ocupam o trecho inteiro entre vírgulas ou barras.
   const SOLTOS = [
-    ['DIH', /^(\d{1,3} ?[ºª°O]?) ?(?:DIH|DIAS? DE INTERNACAO(?: HOSPITALAR)?)$/], ['IDADE', /^(\d{1,2} ?ANOS?(?:(?: E|,)? ?\d{1,2} ?(?:MESES|MES|M))?|\d{1,2} ?MESES)$/],
+['DIH', /^((?:D ?)?\d{1,3} ?[ºª°O]?) ?(?:DIH|(?:DIAS? )?DE INTERNACAO(?: HOSPITALAR)?)$/],
+    ['DI UTIP', /^((?:D ?)?\d{1,3} ?[ºª°O]?) ?(?:DI ?UTI(?:P| PED[A-Z]*)?|(?:DIAS? )?(?:DE INTERNACAO )?(?:DE|NA|EM) UTI(?:P| PED[A-Z]*)?)$/], ['IDADE', /^(\d{1,2} ?ANOS?(?:(?: E|,)? ?\d{1,2} ?(?:MESES|MES|M))?|\d{1,2} ?MESES)$/],
     ['PESO', /^(?:PC?\.? ?[:=]? ?)?(\d{1,3}(?:[.,]\d{1,3})? ?KGS?)$/], ['ALTURA', /^(?:[EA]\.? ?[:=]? ?)?(\d{2,3}(?:[.,]\d)? ?CM|[01][.,]\d{1,2} ?M)$/], ['SC', /^([0-2][.,]\d{1,3} ?(?:M ?2|M²))$/]
   ];
   const igual = (a, b) => norm(a).replace(/\s/g, '') === norm(b).replace(/\s/g, '');
@@ -211,6 +212,7 @@
   /** Linha que é inteira de cabeçalho, mesmo dentro de outra seção. Valor divergente do já lido fica onde está. */
   function cabInteiro(l, cab) {
     const x = lerCab(l);
+    if (x && !x.sobra.length && x.pares.every(p => /^DI/.test(p[0]))) return x; // dias de internação saem de qualquer seção
     return x && x.comeca && !x.sobra.length && x.pares.every(([rot, v]) => LCAB.find(c => c.rot === rot).val.test(norm(v)) && (!cab[rot] || cab[rot].split(' / ').some(y => igual(y, v)))) ? x : null;
   }
   /** Junta rótulo de cabeçalho sozinho na linha com o valor da linha seguinte. */
@@ -497,6 +499,8 @@
     for (const m of (g('condutas') + '\n' + g('programacao')).matchAll(new RegExp('\\bPARA (?:O )?(?:DIA )?(' + DT + ')', 'g'))) {
       const d = P.lerData(m[1], hoje); if (d && d < hoje) o.push('Programado para ' + m[1] + ', data que já passou.');
     }
+    const dias = /\b(?:D ?)?\d{1,3} ?[ºª°]? ?(?:DIH|DI UTIP?|(?:DIAS? )?DE INTERNACAO)\b|\bDIH ?:? ?\d+/.exec(SECOES.map(x => g(x.id)).join('\n'));
+    if (dias) o.push('O texto cita "' + dias[0] + '" no meio de uma frase. Prefira a data de internação.');
     const d = P.lerData((/DESMAME[^\n]{0,15}?(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)/.exec(g('emuso')) || [])[1], hoje);
     if (d && datas[29] && d !== datas[29]) o.push('Desmame do corticoide em ' + P.br(d) + ', mas o D29 é ' + P.br(datas[29]) + '.');
     Object.keys((info && info.agenda) || {}).forEach(n => { const c = info.d1 && P.somar(info.d1, n - 1); if (+n > 1 && c && c !== info.agenda[n]) o.push('D' + n + ' está como ' + P.br(info.agenda[n]) + ' no texto; pelo D1 seria ' + P.br(c) + '.'); });
