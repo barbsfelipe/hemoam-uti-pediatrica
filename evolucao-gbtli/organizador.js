@@ -94,9 +94,10 @@
   }
 
   // ---------- rótulos com valor ----------
-  const CAB = ['DIH', 'LEITO', 'IDADE', 'PESO', 'ALTURA', 'SC'].map(c => [c]);
+  // DIH e DI UTIP são lidos, mas nunca escritos: contagem de dias desatualiza. Vale a data, na cronologia.
+  const CAB = ['LEITO', 'IDADE', 'PESO', 'ALTURA', 'SC'].map(c => [c]);
   // Só aparecem quando o texto traz o dado.
-  const CAB_EXTRA = ['DI UTIP', 'SEXO', 'PESO DA ADMISSÃO NA UTI', 'PCAL', 'PROCEDÊNCIA'].map(c => [c]);
+  const CAB_EXTRA = ['SEXO', 'PESO DA ADMISSÃO NA UTI', 'PCAL', 'PROCEDÊNCIA'].map(c => [c]);
   const CTRL = [['TAX', /\bTAX\b|\bT\.? ?AX\b|\bTEMP(ERATURA)?\b|\bT(?=\s*[:=]?\s*\d{2})/], ['FC', /\bFC\b/], ['FR', /\bFR\b/], ['PAM', /\bPAM\b/], ['SAT', /\bSATO2\b|\bSPO2\b|\bSAT\b\.?( ?O2)?/],
     ['DH', /\bDH\b|\bDEBITO HORARIO\b/], ['BH', /\bBH\b|\bBALANCO( HIDRICO)?\b/], ['EVAC', /\bEVAC(UAC(AO|OES))?\b|\bDEJECOES\b/]];
   const CTRL_EXTRA = [['TMAX', /\bTMAX\b|\bT MAX\b/], ['PA', /\bPA\b/], ['DU', /\bDU\b/], ['DIURESE', /\bDIURESE\b/], ['DXT', /\bDXT\b/], ['HGT', /\bHGT\b|\bDX\b|\bGLICEMIA CAPILAR\b/]];
@@ -233,7 +234,7 @@
     (s.vazio || []).forEach(l => l.split(' ;').forEach(r => ROTULOS.push(norm(r).replace(/^- /, '').replace(/:$/, ''))));
     (s.itens || []).forEach(i => ROTULOS.push(norm(i[0])));
   });
-  ['AO EXAME', 'AUSCULTA CARDIACA', 'AUSCULTA PULMONAR', 'ABDOME', 'EXTREMIDADES', 'EVOLUCAO NAS ULTIMAS 24 H', 'PEEEP', 'DU', 'TEMP'].concat(CAB.map(c => c[0]), CTRL.map(c => c[0])).forEach(r => ROTULOS.push(r));
+  ['AO EXAME', 'AUSCULTA CARDIACA', 'AUSCULTA PULMONAR', 'ABDOME', 'EXTREMIDADES', 'EVOLUCAO NAS ULTIMAS 24 H', 'PEEEP', 'DU', 'TEMP', 'DIH', 'DI UTIP'].concat(CAB.map(c => c[0]), CTRL.map(c => c[0])).forEach(r => ROTULOS.push(r));
   ROTULOS.sort((a, b) => b.length - a.length);
   function linhaVazia(l) {
     let n = norm(semBullet(l));
@@ -582,6 +583,11 @@
     if (lla && !cx.base.some(l => !linhaVazia(l))) cx.base = ['- LEUCEMIA LINFOBLÁSTICA AGUDA DE CÉLULAS ' + lla[1] + ' (LLA-' + lla[1] + ')'];
     if (d.d1 && !cx.motivo.some(l => /INDUCAO/.test(norm(l)) && P.lerData(l, hoje) === d.d1)) cx.motivo = cx.motivo.filter(l => !linhaVazia(l)).concat('- PROTOCOLO GBTLI 2021 - INÍCIO DA INDUÇÃO EM ' + P.br(d.d1));
 
+    const dias = ['DIH', 'DI UTIP'].filter(k => cab[k]);
+    if (dias.length) {
+      fora.push({ motivo: 'Dias de internação (o modelo usa a data, na cronologia)', texto: dias.map(k => k + ': ' + cab[k]).join('\n') });
+      if (!cx.cronologia.some(l => P.lerData(l, hoje))) dias.forEach(k => { const x = P.lerData(cab[k], hoje); if (x) cx.cronologia.push('- ' + (k === 'DIH' ? 'INTERNAÇÃO HOSPITALAR' : 'UTI PEDIÁTRICA') + ' ' + P.br(x) + ' - ATUAL'); });
+    }
     const secoes = {};
     SECOES.forEach(s => { secoes[s.id] = s.id === 'cab' ? montarCab(cab) : s.id === 'acomp' ? montarAcomp(ac, datas) : montarSecao(s.id, cx[s.id]); });
     const auto = linhasAuto(datas, hoje);

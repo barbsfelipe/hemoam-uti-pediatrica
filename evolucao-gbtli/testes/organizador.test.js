@@ -33,7 +33,7 @@ Programação: transfundir se Hb < 7`;
 const r=O.organizar(BAGUNCA,HOJE), T=O.montarTexto(r.secoes,r.info.data);
 test('distribui nas seções',()=>{
   const s=r.secoes;
-  A.match(s.cab,/DIH: 12/);A.match(s.cab,/LEITO: 5/);A.match(s.cab,/PESO: 18 KG/);A.match(s.cab,/SC: 0,74/);
+  A.doesNotMatch(s.cab,/DIH/);A.match(s.cab,/LEITO: 5/);A.match(s.cab,/PESO: 18 KG/);A.match(s.cab,/SC: 0,74/);
   A.match(s.base,/LLA B/);A.match(s.atuais,/NEUTROPENIA/);A.match(s.risco,/ALTO RISCO/);
   A.match(s.hda,/TRANSFERIDA/);A.match(s.hpp,/ALERGIAS: NEGA/);A.match(s.emuso,/PREDNISONA/);
   A.match(s.dispositivos,/CVC/);A.match(s.culturas,/HMC 1 E 2 \(18\/03\)/);A.match(s.lab,/HB 8,1/);
@@ -48,7 +48,7 @@ test('D1, data e risco saem do texto',()=>{
 test('µg vira MCG',()=>{A.match(r.secoes.emuso,/1 MCG\/KG/);A.doesNotMatch(T,/ΜG| MG\/KG\/H/)});
 test('nada se perde',()=>{
   const n=s=>O.norm(s.replace(/[µμ]g/g,'mcg'));
-  const fim=n(T+' '+r.naoClassificado.join(' ')).match(/[A-Z0-9,]{3,}/g);
+  const fim=n(T+' '+r.naoClassificado.join(' ')+' '+r.fora.map(f=>f.texto).join(' ')).match(/[A-Z0-9,]{3,}/g);
   const titulos=new Set(['MUC','LAB','EXAMES','SINAIS','VITAIS','EVOLUCAO','MEDICA','ABD','EXAME','FISICO']);
   const faltou=n(BAGUNCA).match(/[A-Z0-9,]{3,}/g).map(w=>w.replace(/,+$/,'')).filter(w=>w.length>2&&!titulos.has(w)&&!fim.some(f=>f.replace(/,+$/,'')===w));
   A.deepEqual(faltou,[]);
@@ -119,9 +119,9 @@ test('cabeçalho: trecho enviado pelo médico preenche o campo, sem repetir a li
 });
 test('cabeçalho: não confunde outros dados nem perde texto',()=>{
   const x=cabDe('PACIENTE: FULANO, 12º DIH, LEITO 05, 5 ANOS\nPESO: 18,5 KG | SEXO: M\n# HDA\nPeso 18 kg na admissão, evoluiu bem\n# CONTROLES\nPESO: 17,8 KG\nFC 110 FR 24 PAM 60\n# LAB\nALT 45\n# HPP\n- PESO AO NASCER: 3 KG\n# EM USO\n- HEPARINA SC 50 UI'),s=x.secoes;
-  A.equal(campo(s.cab,'DIH'),'12º');A.equal(campo(s.cab,'LEITO'),'05');A.equal(campo(s.cab,'IDADE'),'5 ANOS');A.equal(campo(s.cab,'PESO'),'18,5 KG');A.equal(campo(s.cab,'ALTURA'),'');A.equal(campo(s.cab,'SC'),'');
+  A.doesNotMatch(s.cab,/DIH/);A.equal(campo(s.cab,'LEITO'),'05');A.equal(campo(s.cab,'IDADE'),'5 ANOS');A.equal(campo(s.cab,'PESO'),'18,5 KG');A.equal(campo(s.cab,'ALTURA'),'');A.equal(campo(s.cab,'SC'),'');
   A.match(s.hda,/18 KG NA ADMISSÃO/);A.match(s.controles,/PESO: 17,8/);A.match(s.lab,/ALT 45/);A.match(s.hpp,/NASCER: 3 KG/);A.match(s.emuso,/SC 50 UI/);
-  A.deepEqual(x.naoClassificado,[]);A.match(s.cab,/SEXO: M/);A.equal(x.fora[0].texto,'PACIENTE: FULANO');
+  A.deepEqual(x.naoClassificado,[]);A.match(s.cab,/SEXO: M/);A.deepEqual(x.fora.map(f=>f.texto),['PACIENTE: FULANO','DIH: 12º']);
 });
 test('reorganizar a evolução já pronta não duplica nem apaga nada',()=>{
   A.equal(O.montarTexto(O.organizar(T,HOJE).secoes,HOJE),T);
@@ -186,14 +186,14 @@ FC: 80
 const g=O.organizar(ANTIGA,'2026-03-15');
 test('modelo antigo: D1, calendário e seções',()=>{
   const s=g.secoes;A.equal(g.info.d1,'2026-03-10');A.equal(g.info.data,'2026-03-14');A.deepEqual(g.naoClassificado,[]);
-  A.match(s.cab,/^DIH: 4° \| LEITO: 2 \| IDADE: 7 ANOS \| PESO: 20 KG \(SECO\) \| ALTURA: 120 CM \| SC: 0,8 M² \| DI UTIP: 1º \| SEXO: MASCULINO \| PESO DA ADMISSÃO NA UTI: 21,3 KG \| PCAL: 15 KCAL \| PROCEDÊNCIA: ENFERMARIA LEITO 99$/);
+  A.match(s.cab,/^LEITO: 2 \| IDADE: 7 ANOS \| PESO: 20 KG \(SECO\) \| ALTURA: 120 CM \| SC: 0,8 M² \| SEXO: MASCULINO \| PESO DA ADMISSÃO NA UTI: 21,3 KG \| PCAL: 15 KCAL \| PROCEDÊNCIA: ENFERMARIA LEITO 99$/);
   A.match(s.cronologia,/13\/03\/26 - ATUAL/);A.equal(s.base.split('\n').length,1);A.equal(s.motivo,'- PROTOCOLO GBTLI 2021 - INÍCIO DA INDUÇÃO EM 10/03/2026');
   A.match(s.emuso,/CEFEPIME \(09\/03 - \)/);A.doesNotMatch(s.emuso,/GBTLI/);A.equal(s.hda,'CRIANÇA COM FEBRE E PALIDEZ HÁ DIAS.');
   A.match(s.sorologias,/NEGATIVAS AS LIBERADAS/);A.match(s.imagem,/SOLICITADOS/);A.match(s.acomp,/OBS: MADIT NAO REALIZADO\nD12 \(22\/03\/2026\)/);
   A.match(s.controles,/^24H: 13\/03 A 14\/03\nTAX: 36°C \/\/ FC: 90 BPM .*DH: 2,1 ML\/KG\/H \/\/ BH: \+200,5 ML .*DU: 1010 \/\/ DXT: 110 MG\/DL$/);
 });
 test('modelo antigo: calendário trocado e instrução ficam visíveis em "fora", e reorganizar não muda nada',()=>{
-  A.deepEqual(g.fora.map(f=>f.motivo.split(',')[0].split(' (')[0]),['Instrução do modelo antigo','Nome do paciente','Calendário antigo']);
+  A.deepEqual(g.fora.map(f=>f.motivo.split(',')[0].split(' (')[0]),['Instrução do modelo antigo','Nome do paciente','Calendário antigo','Dias de internação']);
   const t=O.montarTexto(g.secoes,g.info.data);A.equal(O.montarTexto(O.organizar(t,'2026-03-15').secoes,g.info.data),t);
 });
 test('contradições a conferir',()=>{
@@ -203,4 +203,9 @@ test('contradições a conferir',()=>{
 test('duas evoluções coladas: usa a mais recente, em qualquer ordem, e guarda a outra',()=>{
   [ANTIGA+'\n'+ANTERIOR,ANTERIOR+'\n'+ANTIGA].forEach(t=>{const x=O.organizar(t,'2026-03-15');
     A.equal(x.info.outras,1);A.equal(x.info.data,'2026-03-14');A.deepEqual(x.secoes,g.secoes);A.ok(x.fora.some(f=>/TROMBOSE/.test(f.texto)));});
+});
+test('DIH nunca sai na evolução; a data vai para a cronologia só se ela não tiver datas',()=>{
+  const a=cabDe('DIH: 12º (10/03/2026) | DI UTIP: 3 | LEITO: 5'),b=cabDe('DIH: 12º (10/03/2026)\n# CRONOLOGIA DE INTERNAÇÃO\n- ENFERMARIA 09/03/26 - ATUAL'),c=cabDe('DIH:      | LEITO:      | IDADE:');
+  [a,b,c].forEach(x=>{A.doesNotMatch(O.montarTexto(x.secoes,HOJE),/DIH|DI UTIP/);A.deepEqual(x.naoClassificado,[]);});
+  A.equal(a.secoes.cronologia,'- INTERNAÇÃO HOSPITALAR 10/03/2026 - ATUAL');A.equal(b.secoes.cronologia,'- ENFERMARIA 09/03/26 - ATUAL');
 });
