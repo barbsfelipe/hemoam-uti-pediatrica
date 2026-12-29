@@ -62,9 +62,9 @@
     ['emuso*', 'ANTIBIOTICOS?|ANTIBIOTICOTERAPIA|ANTIMICROBIANOS?|ANTIFUNGICOS?|ATBS?|DVA|SEDACAO|SEDOANALGESIA|PROFILAXIAS?'],
     ['dispositivos', 'DISPOSITIVOS?( INVASIVOS)?|INVASOES|ACESSOS?'], ['culturas', 'CULTURAS?( DE VIGILANCIA)?'], ['sorologias', 'SOROLOGIAS?'],
     ['imagem', 'EXAMES DE IMAGE(M|NS)|IMAGE(M|NS)'], ['acomp', 'EXAMES DE ACOMPANHAMENTO( ?- ?PROTOCOLO GBTLI| DO PROTOCOLO( GBTLI)?)?|EXAMES DO PROTOCOLO( GBTLI)?'],
-    ['lab', 'EXAMES LABORATORIAIS|LABORATORIO|LABORATORIAIS|LABS?'], ['exames', 'EXAMES PRINCIPAIS|EXAMES COMPLEMENTARES|EXAMES'],
+    ['lab', '(EXAMES LABORATORIAIS|LABORATORIO|LABORATORIAIS|LABS?)( RELEVANTES| PRINCIPAIS| RECENTES| ATUAIS| DO DIA| DE HOJE)?'], ['exames', 'EXAMES PRINCIPAIS|EXAMES COMPLEMENTARES|EXAMES'],
     ['pareceres', 'PARECER(ES)?( D[EO]S? ESPECI[A-Z]+)?|INTERCONSULTAS?|AVALIACOES'],
-    ['titulo', 'EVOLUCAO( MEDICA)?( D[AEO])?( ?- ?)?( ?(MANHA|TARDE|NOITE|DIURNA|NOTURNA|MATUTINA|UTI|UTIP|UTI PEDIATRICA|PLANTAO))+|EVOLUCAO MEDICA|EVOLUCAO(?=[ :-]*\\d{1,2}/\\d{1,2})'],
+    ['titulo', 'EVOLUCAO( MEDICA)?( D[AEO])?( ?- ?)?( ?(MANHA|TARDE|NOITE|DIURNA|NOTURNA|MATUTINA|UTI PEDIATRICA|UTI PED|UTIP|UTI|PLANTAO))+|EVOLUCAO MEDICA|EVOLUCAO(?=[ :-]*\\d{1,2}/\\d{1,2})'],
     ['evolucao', 'EVOLUCAO ?/ ?EXAME FISICO|EVOLUCAO E EXAME FISICO|EVOLUCAO( CLINICA)?'], ['exfis', 'EXAME FISICO|AO EXAME|EF'],
     ['controles', 'CONTROLES|SINAIS VITAIS|SSVV|DADOS VITAIS'], ['vm', 'VENTILACAO( MECANICA)?|SUPORTE VENTILATORIO|PARAMETROS VENTILATORIOS|VMI?'],
     ['ident', 'IDENTIFICACAO( D[AEO] PACIENTE)?|DADOS (D[AEO] PACIENTE|PESSOAIS|GERAIS|ANTROPOMETRICOS)|ANTROPOMETRIA|CABECALHO'],
@@ -76,6 +76,8 @@
     const cru = linha.trim(), hash = /^#/.test(cru), bullet = !hash && /^[-•*·]/.test(cru);
     if (bullet && atual) return null;
     const s = semBullet(cru), n = norm(s);
+    if (/^(DATAS|CALENDARIO|CRONOGRAMA|SEQUENCIA)\b.*(PROTOCOLO|GBTLI|INDUCAO)/.test(n) && (hash || /:\s*$/.test(n))) return { id: 'agenda', resto: '' };
+    if (hash && /^(INICIO D[AE] |PROTOCOLO |FASE DE )?INDUCAO\b|^PROTOCOLO GBTLI|^GBTLI/.test(n)) return { id: 'motivo', resto: s };
     let m = null;
     T.forEach(t => { const x = t.re.exec(n); if (x && (!m || x[0].length > m.tam)) m = { id: t.id, tam: x[0].length }; });
     if (!m) return hash ? { id: null, resto: '', desconhecido: s } : null;
@@ -93,9 +95,11 @@
 
   // ---------- rótulos com valor ----------
   const CAB = ['DIH', 'LEITO', 'IDADE', 'PESO', 'ALTURA', 'SC'].map(c => [c]);
+  // Só aparecem quando o texto traz o dado.
+  const CAB_EXTRA = ['DI UTIP', 'SEXO', 'PESO DA ADMISSÃO NA UTI', 'PCAL', 'PROCEDÊNCIA'].map(c => [c]);
   const CTRL = [['TAX', /\bTAX\b|\bT\.? ?AX\b|\bTEMP(ERATURA)?\b|\bT(?=\s*[:=]?\s*\d{2})/], ['FC', /\bFC\b/], ['FR', /\bFR\b/], ['PAM', /\bPAM\b/], ['SAT', /\bSATO2\b|\bSPO2\b|\bSAT\b\.?( ?O2)?/],
     ['DH', /\bDH\b|\bDEBITO HORARIO\b/], ['BH', /\bBH\b|\bBALANCO( HIDRICO)?\b/], ['EVAC', /\bEVAC(UAC(AO|OES))?\b|\bDEJECOES\b/]];
-  const CTRL_EXTRA = [['TMAX', /\bTMAX\b|\bT MAX\b/], ['PA', /\bPA\b/], ['DU', /\bDU\b/], ['DIURESE', /\bDIURESE\b/], ['HGT', /\bHGT\b|\bDX\b|\bGLICEMIA CAPILAR\b/]];
+  const CTRL_EXTRA = [['TMAX', /\bTMAX\b|\bT MAX\b/], ['PA', /\bPA\b/], ['DU', /\bDU\b/], ['DIURESE', /\bDIURESE\b/], ['DXT', /\bDXT\b/], ['HGT', /\bHGT\b|\bDX\b|\bGLICEMIA CAPILAR\b/]];
   const SO_UNIDADE = /^(°C|ºC|C|MMHG|BPM|IRPM|%|ML\/KG\/H|ML|KG|CM|M2|M²|\s)*$/;
 
   /** Separa "RÓTULO valor RÓTULO valor". Exige ":" ou número depois do rótulo. */
@@ -127,7 +131,12 @@
     ['IDADE', 'IDADE(?: ATUAL)?', '\\d', '\\d{1,2} ?(?:ANOS?|A|MESES|MES|M|DIAS?)?(?:(?: E|,)? ?\\d{1,2} ?(?:MESES|MES|M|DIAS?|D))*'],
     ['PESO', 'PESO(?: ATUAL| CORPORAL| SECO| DE HOJE| HOJE| DO DIA| ESTIMADO| AFERIDO)?', '\\d', NUMD + ' ?(?:KG|KGS|QUILOS|G|GRAMAS)?'],
     ['ALTURA', '(?:ALTURA|ESTATURA|COMPRIMENTO|EST|ALT)\\b\\.?(?: ATUAL)?', '\\d', NUMD + ' ?(?:CM|M|METROS?)?'],
-    ['SC', '(?:SUP(?:ERFICIE|\\.)? ?CORP(?:ORAL|OREA|\\.)?|S\\.? ?C\\b\\.?|A\\.?S\\.?C\\b\\.?|SCT|BSA)(?: TOTAL)?', '[0-3](?:[.,]\\d+)?(?![\\d/])', '[0-3](?:[.,]\\d{1,3})? ?(?:M ?2|M²)?']
+    ['SC', '(?:SUP(?:ERFICIE|\\.)? ?CORP(?:ORAL|OREA|\\.)?|S\\.? ?C\\b\\.?|A\\.?S\\.?C\\b\\.?|SCT|BSA)(?: TOTAL)?', '[0-3](?:[.,]\\d+)?(?![\\d/])', '[0-3](?:[.,]\\d{1,3})? ?(?:M ?2|M²)?'],
+    ['DI UTIP', '(?:DI ?(?:NA |DA )?UTI(?:P\\b| PED[A-Z]*)?|DIAS? DE (?:INTERNACAO (?:NA |EM |DE ))?UTI(?:P\\b| PED[A-Z]*)?)', '\\d', '\\d{1,3} ?[ºª°O]?(?: DIAS?)?'],
+    ['SEXO', 'SEXO', '[MF]', '(?:M|F|MASC[A-Z]*|FEM[A-Z]*)'],
+    ['PESO DA ADMISSÃO NA UTI', 'PESO (?:DA|DE|NA) ADMISSAO(?: (?:NA|DA|EM) UTI(?:P\\b| PED[A-Z]*)?)?', '\\d', NUMD + ' ?(?:KG)?'],
+    ['PCAL', '(?:PESO CALORICO|P\\.? ?CAL)', '\\d', NUMD + ' ?(?:KG|KCAL(?:/KG)?(?:/DIA)?)?'],
+    ['PROCEDÊNCIA', 'PROCEDENCIA', '\\S', '(?:(?!//)[^|])+']
   ].map(([rot, l, ini, val]) => ({ rot, l: '(?<![A-Z0-9])' + l + UN + '(?![A-Z0-9])', ini: new RegExp('^' + ini), val: new RegExp('^' + val + FIM) }));
   const SEPCAB = /^\s*[:;=\-–—]?\s*(?:(?:DE|EM) (?=\d))?/;
   // Valores sem rótulo, aceitos só quando ocupam o trecho inteiro entre vírgulas ou barras.
@@ -136,6 +145,7 @@
     ['PESO', /^(?:PC?\.? ?[:=]? ?)?(\d{1,3}(?:[.,]\d{1,3})? ?KGS?)$/], ['ALTURA', /^(?:[EA]\.? ?[:=]? ?)?(\d{2,3}(?:[.,]\d)? ?CM|[01][.,]\d{1,2} ?M)$/], ['SC', /^([0-2][.,]\d{1,3} ?(?:M ?2|M²))$/]
   ];
   const igual = (a, b) => norm(a).replace(/\s/g, '') === norm(b).replace(/\s/g, '');
+  const seco = (rot, lab, v) => (rot === 'PESO' && /SECO/.test(lab) && !/SECO/.test(norm(v)) ? v + ' (seco)' : v);
   const guardaCab = (v, rot, x) => { if (!v[rot]) v[rot] = x; else if (!v[rot].split(' / ').some(y => igual(y, x))) v[rot] += ' / ' + x; };
   const GRUPO = new RegExp('^(' + LCAB.map(c => c.l).join('|') + ')(?:\\s*[/|,;\\t]\\s*(?:' + LCAB.map(c => c.l).join('|') + '))*\\s*[:;=\\-–]?\\s*');
   /** "PESO/ALTURA/SC: 18 / 110 / 0,74" (ou um rótulo só): pares, se a quantidade e o formato baterem. */
@@ -146,7 +156,7 @@
     const resto = l.slice(m[0].length).trim(); if (!resto) return { rot, pares: null };
     if (rot.length === 1 && /^(ALT|EST)\b/.test(n) && !/ ?(CM|M)\b/.test(norm(resto))) return { rot, pares: null };
     const vs = rot.length === 1 ? [resto] : resto.split(/\s*[\/|;\t]\s*|\s{2,}|,\s+/).map(x => x.trim()).filter(Boolean);
-    return { rot, pares: vs.length === rot.length && rot.every((x, k) => x.c.val.test(norm(vs[k]))) ? rot.map((x, k) => [x.c.rot, vs[k]]) : null };
+    return { rot, pares: vs.length === rot.length && rot.every((x, k) => x.c.val.test(norm(vs[k]))) ? rot.map((x, k) => [x.c.rot, seco(x.c.rot, m[0], vs[k])]) : null };
   }
   /** Lê uma linha de cabeçalho: { pares, controles, sobra, comeca } ou null se não houver dado de cabeçalho. */
   function lerCab(linha) {
@@ -159,6 +169,11 @@
       if (!vazio && !(c.ini.test(dep) && (c.rot !== 'LEITO' || /[:;=]/.test(sep) || /^[A-Z]{0,2}-?\d/.test(dep)))) continue;
       ach.push({ c, m: m[0], i: m.index, f: f + sep.length });
     } });
+    // "PROCEDÊNCIA: enfermaria, leito 319": esse leito não é o atual.
+    ach.filter(a => a.c.rot === 'PROCEDÊNCIA').forEach(a => {
+      const fim = /\||\/\//.exec(n.slice(a.f)), ate = fim ? a.f + fim.index : n.length;
+      for (let k = ach.length - 1; k >= 0; k--) if (ach[k].i > a.i && ach[k].i < ate) ach.splice(k, 1);
+    });
     // "ALT" também é TGP: só vale com unidade de altura ou ao lado de peso/SC.
     const cab = ach.filter(a => !/^(ALT|EST)\b/.test(a.m) || /^\d[\d.,]* ?(CM|M)\b/.test(n.slice(a.f)) || ach.some(b => b.c.rot === 'PESO' || b.c.rot === 'SC'));
     const rots = cab.slice();
@@ -185,7 +200,7 @@
       const vir = /,\s+/.exec(v);
       if (vir && !a.c.val.test(norm(v.trim())) && a.c.val.test(norm(v.slice(0, vir.index).trim()))) { soltos(v.slice(vir.index + vir[0].length)); v = v.slice(0, vir.index); }
       v = v.replace(/^[\s|_]+|[\s|,;\/\-–_]+$/g, '');
-      if (v && !SO_UNIDADE.test(norm(v))) pares.push([a.c.rot, v]);
+      if (v && !SO_UNIDADE.test(norm(v))) pares.push([a.c.rot, seco(a.c.rot, a.m, v)]);
     });
     if (!pares.length) return null;
     // Sem rótulo nenhum, "18 kg" sozinho só conta se a linha for feita desses valores.
@@ -204,7 +219,7 @@
       const g = grupoCab(semBullet(ls[i]));
       if (g && !g.pares && g.rot.length && !norm(semBullet(ls[i])).replace(GRUPO, '')) {
         let j = i + 1; while (j < ls.length && !ls[j].trim()) j++;
-        const junto = j < ls.length && semBullet(ls[i]).replace(/[\s:;=\-–]+$/, '') + ': ' + ls[j].trim(), x = junto && grupoCab(junto);
+        const junto = j < ls.length && !/^\s*#/.test(ls[j]) && !acharTitulo(ls[j], null) && semBullet(ls[i]).replace(/[\s:;=\-–]+$/, '') + ': ' + ls[j].trim(), x = junto && grupoCab(junto);
         if (x && x.pares) { out.push(junto); i = j; continue; }
       }
       out.push(ls[i]);
@@ -306,17 +321,31 @@
   }
 
   // ---------- montagem de cada seção ----------
+  /** Desfaz quebras de linha no meio da frase. unico: junta também depois de ponto final. */
+  function juntarLinhas(ls, unico) {
+    return ls.reduce((o, l) => {
+      const ant = o[o.length - 1];
+      if (o.length && !/^\s*[-•*·]/.test(l) && !/^[A-Z][A-Z0-9 \/]{1,30}:/.test(norm(l)) && !/^\(?\d{1,2}\/\d{1,2}/.test(l) && (unico || !/[.:!?]\s*$/.test(ant))) o[o.length - 1] = ant.trimEnd() + ' ' + l.trim();
+      else o.push(l);
+      return o;
+    }, []);
+  }
+  const arrumar = t => t.replace(/([^:\s]) {2,}(?=\S)/g, '$1 ').replace(/\( +(?=\S)/g, '(').replace(/([^\s:-]) +\)/g, '$1)');
   function montarSecao(id, linhas) {
     const def = DEF[id];
     const ls = linhas.map(l => l.trim()).filter(l => l && !linhaVazia(l));
     if (id === 'controles') {
       const v = {}, extra = [];
-      ls.forEach(l => { const s = extrair(semBullet(l), CTRL.concat(CTRL_EXTRA), v); if (s) extra.push(s); });
-      return caixa([CTRL.concat(CTRL_EXTRA.filter(c => v[c[0]])).map(c => campoTxt(c[0], v[c[0]])).join(' // ').trimEnd()].concat(extra).join('\n'));
+      ls.forEach(l => semBullet(l).split(/\s*\/\/\s*/).forEach(t => {
+        const s = extrair(t, CTRL.concat(CTRL_EXTRA), v); if (!s) return;
+        if (/^[+-] ?[\d.,]+ ?ML$/.test(norm(s)) && !v.BH) v.BH = s.replace(/^([+-]) /, '$1'); else extra.push(s); // balanço sem rótulo
+      }));
+      const per = extra.filter(x => /^\(?\d{1,2} ?H/.test(norm(x))), demais = extra.filter(x => !per.includes(x));
+      return caixa(per.concat([CTRL.concat(CTRL_EXTRA.filter(c => v[c[0]])).map(c => campoTxt(c[0], v[c[0]])).join(' // ').trimEnd()], demais).join('\n'));
     }
-    if (id === 'evolucao') return caixa(montarEvolucao(ls));
+    if (id === 'evolucao') return arrumar(caixa(montarEvolucao(ls)));
     let out;
-    if (def.livre) out = ls.map(l => l.replace(/^#+\s*/, ''));
+    if (def.livre) out = juntarLinhas(ls.map(l => l.replace(/^#+\s*/, '')));
     else {
       const algum = ls.some(l => /^\s*-\s/.test(l) || /^[•*·]/.test(l));
       out = ls.map((l, k) => (k && algum && !/^[-•*·–]/.test(l) ? semBullet(l) : '- ' + semBullet(l)));
@@ -325,7 +354,7 @@
     if (def.vazio && !out.some((l, k) => !itens.some(i => i[1].test(N[k])))) out = def.vazio.map(linhaModelo).concat(out);
     if (id === 'sorologias') { if (falta.length) out.push('- ' + falta.map(i => i[0] + ':').join(VAZIO + '/ ')); }
     else falta.forEach(i => out.push('- ' + i[0] + ':'));
-    return caixa(out.join('\n'));
+    return arrumar(caixa(out.join('\n')));
   }
   const SISTEMAS = [
     ['AO EXAME', /^(AO EXAME|EXAME FISICO|EF|ECTOSCOPIA)\s*[:\-]\s*/, /^AO EXAME/],
@@ -348,11 +377,11 @@
       });
     });
     const todo = norm(livre.concat(...slot).join('\n'));
-    const out = livre.length ? livre : ['EVOLUÇÃO NAS ÚLTIMAS 24 H:'];
-    SISTEMAS.forEach((s, i) => { if (slot[i].length) out.push(s[0] + ': ' + slot[i].join('\n')); else if (!s[2].test(todo)) out.push(s[0] + ':'); });
+    const out = livre.length ? juntarLinhas(livre, true) : ['EVOLUÇÃO NAS ÚLTIMAS 24 H:'];
+    SISTEMAS.forEach((s, i) => { if (slot[i].length) out.push(s[0] + ': ' + juntarLinhas(slot[i], true).join('\n')); else if (!s[2].test(todo)) out.push(s[0] + ':'); });
     return out.join('\n');
   }
-  function montarCab(v) { return caixa(CAB.map(c => campoTxt(c[0], v[c[0]])).join(' | ').trimEnd()); }
+  function montarCab(v) { return caixa(CAB.concat(CAB_EXTRA.filter(c => v[c[0]])).map(c => campoTxt(c[0], v[c[0]])).join(' | ').trimEnd()); }
 
   // ---------- destino pelo conteúdo ----------
   const LAB = /\b(HB|HT|LEUCO\w*|NEUT\w*|PLAQ\w*|PLT|PCR|UR|CR|TGO|TGP|BT|BD|BRT|BRD|NA|K|CA|MG|DHL|LDH|TAP|INR|ALBUMINA|FIBRINOGENIO)\b\s*[:=]?\s*[<>]?\d/g;
@@ -362,7 +391,7 @@
     if (/^(MIELOGRAMA|IMUNOFENO|CARIOTIPO|PAINEL MOLECULAR|CITOMORFOLOGIA)/.test(n)) return 'exdiag';
     if (/^(HMC|URC|HEMOCULTURA|UROCULTURA|SWAB|CULTURA)/.test(n)) return 'culturas';
     if (/^(\(?[\d\/]+\)?\s*[:\-]?\s*)?(SOROLOGIA|HEPATITE|HIV|CMV|CITOMEGALO|CHAGAS|EBV|EPSTEIN|TOXOPLASM|HBSAG)/.test(n)) return 'sorologias';
-    if (/^(\(?[\d\/]+\)?\s*[:\-]?\s*)?(RX|RAIO|RADIOGRAFIA|USG|US|ULTRASS|TC|TOMOGRAFIA|RNM|RM|RESSONANCIA|ECO)\b/.test(n) || /^(ULTRASS|ECOCARDIO|TOMOGRAF)/.test(n)) return 'imagem';
+    if (/^(\(?[\d\/]+\)?\s*[:\-]?\s*)?(RX|RAIO|RADIOGRAFIA|USG|US|ULTRASS|TC|TOMOGRAFIA|RNM|RM|RESSONANCIA|ECO|ECG ?\/ ?ECO\w*)\b/.test(n) || /^(ULTRASS|ECOCARDIO|TOMOGRAF)/.test(n)) return 'imagem';
     if ((n.match(LAB) || []).length >= 2) return 'lab';
     return null;
   }
@@ -388,7 +417,7 @@
   function lerD1(texto, hoje) {
     const DATA = '(\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?)', diretas = [], contadas = [];
     texto.split('\n').forEach(l => {
-      const n = norm(l); let m;
+      const n = norm(l).replace(/GBTLI\s*[-–]?\s*(DE )?2021/g, 'GBTLI'); let m;
       [new RegExp('INICI\\w* (?:D[AE] |A )?INDUCAO[^\\d\\n]{0,12}' + DATA), new RegExp('INDUCAO[^\\d\\n]{0,15}INICI\\w*[^\\d\\n]{0,8}' + DATA)]
         .forEach(re => { if ((m = re.exec(n))) diretas.push(P.lerData(m[1], hoje)); });
       if (/INDUCAO|GBTLI|QUIMIO|\bQT\b/.test(n) && (m = new RegExp('\\bD ?1\\b[^\\w\\n]{0,4}(?:EM |INDUCAO |GBTLI |DA INDUCAO |DO PROTOCOLO )*[^\\w\\n]{0,3}' + DATA).exec(n))) diretas.push(P.lerData(m[1], hoje));
@@ -399,25 +428,101 @@
     return { d1: u.length === 1 ? u[0] : null, opcoes: u, calculado: !diretas.some(Boolean) && u.length === 1 };
   }
 
+  // ---------- limpeza antes de ler ----------
+  const DT = '\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?';
+  const CARIMBO = /^\s*(\d{1,2}\/\d{1,2}\/\d{4})\s+\d{1,2}:\d{2}(:\d{2})?\s*$/;
+  /** Normaliza datas e lacunas, tira o que não é evolução e separa evoluções coladas juntas. */
+  function preparar(texto, ref) {
+    const fora = [];
+    texto = texto.replace(/\b(\d{1,2})-(\d{1,2})-(\d{4}|\d{2})\b/g, (t, d, m, a) => (+d >= 1 && +d <= 31 && +m >= 1 && +m <= 12 ? d + '/' + m + '/' + a : t))
+      .replace(/\(\(\s*([^()\n]*?)\s*\)\)/g, '($1)')
+      .replace(new RegExp('(' + DT + ')[ \\t]*_{2,}[ \\t]*\\)', 'g'), '$1 - )')
+      .replace(new RegExp('^(.*(?:UTI|ENFERMARIA|HOSPITAL).*' + DT + ')[ \\t]*[-–]?[ \\t]*_{2,}[ \\t]*$', 'gim'), '$1 - ATUAL');
+    // Assinatura copiada do iDoctor
+    const ls = texto.split('\n'), ass = new Set(), datas = {};
+    ls.forEach((l, i) => {
+      const n = norm(l).trim();
+      if (CARIMBO.test(l)) {
+        ass.add(i); datas[i] = P.lerData(l, ref);
+        for (let j = i - 1, k = 0; j >= 0 && k < 2; j--) { if (!ls[j].trim()) continue; k++; if (/^\s*DRA?\b\.?(\(A\))? /.test(norm(ls[j])) && !/:/.test(ls[j])) { ass.add(j); break; } }
+      } else if (/^\[?COPIAR\]?(\(.*\))?$/.test(n) || /^(PEDIATRA|MEDIC[OA]|RESIDENTE|INTENSIVISTA)[^:]{0,30}\/ ?\(\d+\)/.test(n)) ass.add(i);
+      else if (/NEGRITO/.test(n) && /RETIRAR|MANTER|EVOLUC/.test(n)) { fora.push({ motivo: 'Instrução do modelo antigo', texto: l.trim() }); ls[i] = ''; }
+    });
+    // Mais de uma evolução completa: usa só a mais recente.
+    const ini = []; ls.forEach((l, i) => { const t = acharTitulo(l, null); if (t && t.id === 'titulo') ini.push(i); });
+    const blocos = ini.map((i, k) => {
+      let a = i; if (k) { for (let j = i - 1; j > ini[k - 1] && (ass.has(j) || !ls[j].trim()); j--) a = j; } else a = 0;
+      let c = null; for (let j = i - 1; j >= a; j--) if (datas[j]) { c = datas[j]; break; }
+      return { a, data: P.lerData(ls[i], ref) || c };
+    });
+    blocos.forEach((b, k) => { b.f = blocos[k + 1] ? blocos[k + 1].a : ls.length; b.sec = ls.slice(b.a, b.f).filter(l => { const t = acharTitulo(l, null); return t && t.id && t.id !== 'titulo'; }).length; });
+    let data = blocos.length ? blocos[0].data : Object.values(datas)[0] || null, outras = [], faixa = [0, ls.length];
+    if (blocos.length > 1 && blocos.filter(b => b.sec >= 3).length === blocos.length) {
+      const u = blocos.reduce((x, y) => ((y.data || '') > (x.data || '') ? y : x));
+      outras = blocos.filter(b => b !== u); data = u.data; faixa = [u.a, u.f];
+      outras.forEach(b => fora.push({ motivo: 'Outra evolução' + (b.data ? ' (' + P.br(b.data) + ')' : '') + ', não misturada com esta', texto: ls.slice(b.a, b.f).join('\n').replace(/\n\s*\n+/g, '\n').trim() }));
+    }
+    const a = [...ass].filter(i => i >= faixa[0] && i < faixa[1]).sort((x, y) => x - y);
+    if (a.length) fora.push({ motivo: 'Assinatura do iDoctor', texto: a.map(i => ls[i].trim()).join('\n') });
+    return { texto: ls.map((l, i) => (ass.has(i) ? '' : l)).slice(faixa[0], faixa[1]).join('\n'), fora, data, outras: outras.length };
+  }
+  /** Calendário escrito à mão: o do modelo o substitui. Sobram datas, observações e resultados. */
+  function lerAgenda(ls, ref) {
+    const datas = {}, antigo = [], acomp = [], solto = []; let n = null;
+    ls.forEach(l0 => {
+      const l = semBullet(l0), N = norm(l), m = /^D ?(\d{1,2})\b/.exec(N);
+      if (m) { n = +m[1]; const d = P.lerData(l, ref); if (d) datas[n] = d; }
+      const util = /NEGATIV|POSITIV|NORMA(L|IS)\b|REALIZAD|RELIZAD|COLETAD|ALTERAD|PENDENTE|^OBS/.test(N);
+      if (!util) antigo.push(l);
+      else if (!BLOCOS.includes(n)) solto.push(l);
+      else if (m) acomp.push(l); else acomp.push('D' + n, l);
+    });
+    return { datas, antigo, acomp, solto };
+  }
+
+  // ---------- contradições a conferir ----------
+  const MEDS = 'CEFEPIME|MEROPENEM|VANCOMICINA|TEICOPLANINA|PIPERACILINA|TAZOBACTAM|CEFTRIAXONA|AMICACINA|GENTAMICINA|OXACILINA|(?:BENZOIL)?METRONIDAZOL|POLIMIXINA|LINEZOLIDA|SULFAMETOXAZOL|BACTRIM|FLUCONAZOL|MICAFUNGINA|ANFOTERICINA|VORICONAZOL|ACICLOVIR|ALBENDAZOL|IVERMECTINA|ANLODIPINO|CAPTOPRIL|ENALAPRIL|HIDRALAZINA|ESPIRONOLACTONA|FUROSEMIDA|HIDROCLOROTIAZIDA|PREDNISONA|PREDNISOLONA|DEXAMETASONA|HIDROCORTISONA|ALOPURINOL|RASBURICASE|OMEPRAZOL|HIPER-?H?IDRATACAO|MORFINA|FENTANIL|MIDAZOLAM|CETAMINA|DEXMEDETOMIDINA|NORADRENALINA|ADRENALINA|MILRINONA|DOBUTAMINA|INSULINA|FILGRASTIM|LEVETIRACETAM|FENITOINA';
+  const chaveMed = m => m.replace(/^HIPER-?H?IDRATACAO$/, 'HIPER-HIDRATACAO').replace(/^BENZOIL/, '');
+  function conferir(secoes, hoje, datas, info) {
+    const g = id => norm(secoes[id] || ''), o = [], achar = t => [...t.matchAll(new RegExp('\\b(?:' + MEDS + ')\\b', 'g'))];
+    const lista = new Set(achar(g('emuso')).map(m => chaveMed(m[0]))), usados = new Set(achar(g('utilizados')).map(m => chaveMed(m[0])));
+    const parou = /(SUSPEN|RETIRO|RETIRAD[OA]|ENCERR|FEZ USO|DESCALON)[^.;\n]{0,40}$/, faltam = new Map();
+    ['condutas', 'evolucao'].forEach(id => { const t = g(id); achar(t).forEach(m => {
+      const k = chaveMed(m[0]), antes = t.slice(0, m.index), sus = parou.test(antes) || /^[^.;\n]{0,15}SUSPENS/.test(t.slice(m.index + m[0].length));
+      if (sus) { if (id === 'condutas' && lista.has(k) && !/AVALIAR[^.;\n]*$/.test(antes)) o.push(m[0] + ': suspenso nas condutas, mas continua em MEDICAMENTOS EM USO.'); }
+      else if (!lista.has(k) && !usados.has(k) && !faltam.has(k)) faltam.set(k, m[0]);
+    }); });
+    if (faltam.size) o.push('Citado no texto, mas fora de MEDICAMENTOS EM USO: ' + [...faltam.values()].join(', ') + '.');
+    for (const m of (g('condutas') + '\n' + g('programacao')).matchAll(new RegExp('\\bPARA (?:O )?(?:DIA )?(' + DT + ')', 'g'))) {
+      const d = P.lerData(m[1], hoje); if (d && d < hoje) o.push('Programado para ' + m[1] + ', data que já passou.');
+    }
+    const d = P.lerData((/DESMAME[^\n]{0,15}?(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)/.exec(g('emuso')) || [])[1], hoje);
+    if (d && datas[29] && d !== datas[29]) o.push('Desmame do corticoide em ' + P.br(d) + ', mas o D29 é ' + P.br(datas[29]) + '.');
+    Object.keys((info && info.agenda) || {}).forEach(n => { const c = info.d1 && P.somar(info.d1, n - 1); if (+n > 1 && c && c !== info.agenda[n]) o.push('D' + n + ' está como ' + P.br(info.agenda[n]) + ' no texto; pelo D1 seria ' + P.br(c) + '.'); });
+    return [...new Set(o)];
+  }
+
   // ---------- principal ----------
   function organizar(texto, hojePC) {
-    texto = (texto || '').normalize('NFC').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').replace(/[\u200b\ufeff]/g, '').replace(/\*\*/g, '')
+    texto = (texto || '').normalize('NFC').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').replace(/[\u200b\ufeff]/g, '').replace(/\*\*/g, '');
+    const pre = preparar(texto, hojePC), fora = pre.fora;
+    texto = pre.texto
       .replace(/[ \t]*\(_[_\/ ]*\)/g, '').replace(/_{2,}(\/_+)*[ºª%]?/g, '') // lacunas do modelo em branco
       .replace(/([^\n#])[ \t]*(#+[ \t]*[A-Za-zÀ-ú])/g, '$1\n$2')
       .replace(/([.;]|\s{2}|\/\/)[ \t]*(?=(?:HD|HDA|HPP|MUC|CD|EF|DISPOSITIVOS|CULTURAS|CONDUTAS?|CONTROLES|PARECERES|PROGRAMA[ÇC][ÃA]O|EXAME F[ÍI]SICO|SINAIS VITAIS)\s*:)/g, '$1\n');
     texto = juntarCab(texto);
-    const cx = {}, nc = [], cab = {}; SECOES.forEach(s => { cx[s.id] = []; });
-    let atual = null, desc = null, data = null;
+    const cx = {}, nc = [], cab = {}; SECOES.forEach(s => { cx[s.id] = []; }); cx.agenda = [];
+    let atual = null, desc = null, data = pre.data;
     const titulos = texto.split('\n').map(l => acharTitulo(l, null)).filter(t => t && t.id === 'titulo');
-    titulos.some(t => (data = P.lerData(t.resto, hojePC)));
+    if (!data) titulos.some(t => (data = P.lerData(t.resto, hojePC)));
     const hoje = data || hojePC;
     const d = lerD1(texto, hoje);
 
     const usarCab = c => { c.pares.forEach(([rot, v]) => guardaCab(cab, rot, v)); if (c.controles.length) cx.controles.push(c.controles.join(' // ')); };
     const solto = l => {
       if (linhaVazia(l)) return;
-      const c = lerCab(l);
-      if (c) { usarCab(c); if (!c.sobra.length) return; l = c.sobra.join(', '); }
+      const c = lerCab(l), nome = x => /^(NOME|PACIENTE)( COMPLETO)?\s*:/.test(norm(x)) && fora.push({ motivo: 'Nome do paciente (o modelo não tem esse campo)', texto: x });
+      if (c) { usarCab(c); c.sobra = c.sobra.filter(x => !nome(x)); if (!c.sobra.length) return; l = c.sobra.join(', '); } else if (nome(semBullet(l))) return;
       const o = orfa(l); if (o) cx[o].push(l); else nc.push(l.trim());
     };
     const guardar = l => {
@@ -432,6 +537,8 @@
       if (['base', 'atuais', 'risco', 'cronologia'].includes(atual) && /GBTLI/.test(n) && /INICI|\bD ?1\b/.test(n)) return cx.motivo.push(l);
       if (['evolucao', 'hda', 'condutas'].includes(atual) && !/^\s*-\s/.test(l) && quantos(l, CTRL) >= 3) return cx.controles.push(l);
       if (['lab', 'imagem', 'exdiag'].includes(atual) && porConteudo(l) === 'acomp') return cx.acomp.push(l);
+      if (atual === 'lab' && ['sorologias', 'imagem', 'culturas'].includes(porConteudo(l)) && (n.match(LAB) || []).length < 2) return cx[porConteudo(l)].push(l);
+      if (atual === 'emuso' && /GBTLI/.test(n) && /INICI/.test(n)) return cx.motivo.push(l);
       if (atual === 'hda' && /^(NEGA )?ALERGIAS?\b/.test(n)) return cx.hpp.push(l);
       if (atual === 'programacao' && AUTO.test(n)) return autos.push(n);
       cx[atual].push(l);
@@ -447,26 +554,39 @@
       if (t.id === 'titulo') {
         atual = null;
         const r = t.resto.replace(/\d{1,2}\/\d{1,2}(\/\d{2,4})?/, '').replace(/^[\s:()–—-]+|[\s:()–—-]+$/g, '');
-        if (r) guardar(r); return;
+        if (r && !/^[\s–-]*(MANHA|TARDE|NOITE|DIURNA|NOTURNA)[\s–-]*$/.test(norm(r))) guardar(r); return;
       }
       if (t.id === 'ident') { atual = null; if (t.resto) guardar(t.resto); return; }
       if (t.id === 'exfis') { atual = 'evolucao'; cx.evolucao.push('AO EXAME: ' + t.resto); return; }
-      atual = t.id; if (t.resto) guardar(t.resto);
+      atual = t.id; if (t.resto) guardar(DEF[t.id] && !DEF[t.id].livre && t.id !== 'controles' ? '- ' + semBullet(t.resto) : t.resto);
     });
 
-    const ac = lerAcomp(cx.acomp.join('\n'), d.d1 || hoje), ajustes = {};
+    const ag = lerAgenda(cx.agenda.filter(l => semBullet(l)), hoje), ajustes = {};
+    if (ag.antigo.length) fora.push({ motivo: 'Calendário antigo, trocado pelo do modelo', texto: ag.antigo.join('\n') });
+    cx.acomp.push(...ag.acomp); nc.push(...ag.solto);
+    if (!d.opcoes.length) { // sem data de início: deduz do calendário, se todas as etapas concordarem
+      const u = [...new Set(Object.keys(ag.datas).filter(n => P.DIAS.includes(+n)).map(n => P.somar(ag.datas[n], 1 - n)))];
+      if (u.length === 1) { d.d1 = u[0]; d.opcoes = u; d.calculado = true; }
+    }
+    P.DIAS.forEach(n => { if (ag.datas[n]) ajustes[n] = ag.datas[n]; });
+    const ac = lerAcomp(cx.acomp.join('\n'), d.d1 || hoje);
     BLOCOS.forEach(n => { if (ac.b[n] && ac.b[n].data) ajustes[n] = ac.b[n].data; });
     autos.forEach(n => { if (/PROXIMAS COLETAS/.test(n)) for (const m of n.matchAll(/\bD(\d+) \((\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\)/g)) ajustes[m[1]] = ajustes[m[1]] || P.lerData(m[2], hoje); });
     const datas = P.calendario(d.d1, ajustes);
     const risco = lerRisco(norm(cx.risco.join('\n'))) || lerRisco(norm(cx.base.concat(cx.motivo, cx.atuais).join('\n'))) || (cx.risco.length ? null : lerRisco(norm(texto)));
     if (!cx.risco.some(l => !linhaVazia(l)) && risco) cx.risco = ['- ' + NOME_RISCO[risco]];
+    // A linha que só repete protocolo e data dá lugar à do modelo; "LLA B" solto repete o diagnóstico por extenso.
+    if (d.d1) cx.motivo = cx.motivo.filter(l => norm(l).replace(new RegExp(DT, 'g'), '').replace(/\b(PROTOCOLO|FASE|INDUCAO|GBTLI|2021|INICIAD[OA]|INICIO|EM|D[AEO])\b|[^A-Z0-9]/g, '') || (P.lerData(l, hoje) || d.d1) !== d.d1);
+    if (cx.base.some(l => /LEUCEMIA/.test(norm(l)))) cx.base = cx.base.filter(l => !/^LLA[ -]*[BT]?\W*$/.test(norm(semBullet(l))));
+    const lla = /\bLLA ?-? ?([BT])\b/.exec(norm(texto));
+    if (lla && !cx.base.some(l => !linhaVazia(l))) cx.base = ['- LEUCEMIA LINFOBLÁSTICA AGUDA DE CÉLULAS ' + lla[1] + ' (LLA-' + lla[1] + ')'];
     if (d.d1 && !cx.motivo.some(l => /INDUCAO/.test(norm(l)) && P.lerData(l, hoje) === d.d1)) cx.motivo = cx.motivo.filter(l => !linhaVazia(l)).concat('- PROTOCOLO GBTLI 2021 - INÍCIO DA INDUÇÃO EM ' + P.br(d.d1));
 
     const secoes = {};
     SECOES.forEach(s => { secoes[s.id] = s.id === 'cab' ? montarCab(cab) : s.id === 'acomp' ? montarAcomp(ac, datas) : montarSecao(s.id, cx[s.id]); });
     const auto = linhasAuto(datas, hoje);
     if (auto.length) secoes.programacao += '\n' + auto.join('\n');
-    return { secoes, naoClassificado: nc, info: { data: hoje, dataNoTexto: !!data, d1: d.d1, d1Opcoes: d.opcoes, d1Calculado: d.calculado, datas, risco, citaGBTLI: /GB?TLI|GLBTI|GBLTI/.test(norm(texto)) } };
+    return { secoes, naoClassificado: nc, fora, info: { agenda: ag.datas, outras: pre.outras, data: hoje, dataNoTexto: !!data, d1: d.d1, d1Opcoes: d.opcoes, d1Calculado: d.calculado, datas, risco, citaGBTLI: /GB?TLI|GLBTI|GBLTI/.test(norm(texto)) } };
   }
   const NOME_RISCO = { baixo: 'BAIXO RISCO', 'baixo-provisorio': 'BAIXO RISCO PROVISÓRIO', 'baixo-verdadeiro': 'BAIXO RISCO VERDADEIRO', intermediario: 'RISCO INTERMEDIÁRIO', alto: 'ALTO RISCO' };
 
@@ -566,7 +686,7 @@
     // Só conta como registro o que tem valor: linhas em branco do modelo saem.
     const texto = SECOES.filter(s => s.id !== 'acomp' && s.id !== 'programacao').map(s => (secoes[s.id] || '').split('\n').filter(l => !linhaVazia(l)).join('\n')).map(norm).join('\n')
       .replace(/[A-Z][A-Z0-9 ]*:(?=\s*$| {2,}|\s*\/)/gm, '');
-    return { crit, origem, registros, tropSemHora, drm, texto, risco: lerRisco(g('risco')), corticoide: /PREDNIS|DEXAMETASONA/.test(g('emuso')) && !/DESMAME/.test(g('emuso') + g('condutas')) };
+    return { crit, origem, registros, tropSemHora, drm, texto, risco: lerRisco(g('risco')), corticoide: /PREDNIS|DEXAMETASONA/.test(g('emuso')) && !/(?<!INICIAR (O )?)DESMAME/.test(g('emuso') + g('condutas')) };
   }
-  return { SECOES, NOME_RISCO, norm, organizar, montarTexto, atualizarProtocolo, acrescentar, pendencias, lerDados };
+  return { SECOES, NOME_RISCO, norm, organizar, montarTexto, atualizarProtocolo, acrescentar, pendencias, lerDados, conferir };
 });

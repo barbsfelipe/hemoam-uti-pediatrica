@@ -88,6 +88,7 @@
       <div>
         <div id="caixa-nc" class="painel"><h2>Não classificado</h2><p class="nota" style="margin:2px 0 8px">Estes trechos não entram na cópia. Escolha a seção ou descarte.</p><div id="nc"></div></div>
         <div id="secoes"></div>
+        <details class="painel" id="caixa-fora" hidden><summary>Retirado do texto</summary><p class="nota">Não entra na cópia. Confira se nada daqui faz falta.</p><div id="fora"></div></details>
         <div class="acoes barra">
           <button class="pri" id="copiar">Copiar evolução</button>
           <button id="nova">Nova evolução</button>
@@ -122,7 +123,7 @@
     const texto = $('entrada').value;
     if (!texto.trim()) { $('entrada').focus(); return; }
     const r = O.organizar(texto, hojePC());
-    e = { secoes: r.secoes, nc: r.naoClassificado, info: r.info, datas: r.info.datas, d1: r.info.d1, data: r.info.data };
+    e = { secoes: r.secoes, nc: r.naoClassificado, fora: r.fora, info: r.info, datas: r.info.datas, d1: r.info.d1, data: r.info.data };
     manual = {};
     $('d1').value = e.d1 || ''; $('data').value = e.data; $('risco').value = r.info.risco || '';
     $('passo1').hidden = true; $('passo2').hidden = false;
@@ -138,6 +139,8 @@
       ajusta(t);
     });
     naoClassificado(); etapas(); recalcular();
+    $('caixa-fora').hidden = !e.fora.length; $('fora').textContent = '';
+    e.fora.forEach(f => $('fora').append(el('p', { style: 'white-space:pre-wrap;font-size:13px;margin:10px 0 0' }, el('strong', { textContent: f.motivo + '\n' }), f.texto)));
   }
   function naoClassificado() {
     $('caixa-nc').hidden = !e.nc.length; $('nc').textContent = '';
@@ -207,6 +210,8 @@
     if (!e.d1 && e.info.d1Opcoes.length > 1) l.push('Encontrei mais de uma data de início da indução: ' + e.info.d1Opcoes.map(P.br).join(' e ') + '. Informe a correta.');
     if (e.info.d1Calculado && e.d1 === e.info.d1) l.push('O texto não traz a data do D1. Calculei ' + P.br(e.d1) + ' pelo dia de protocolo citado. Confira.');
     if (!e.info.citaGBTLI) l.push('O texto não cita o protocolo GBTLI. Confirme se o paciente está nele.');
+    if (e.info.outras) l.push('Havia mais de uma evolução no texto. Usei só a mais recente (' + P.br(e.info.data) + '); a outra está em "Retirado do texto".');
+    O.conferir(e.secoes, e.data, e.datas, e.info).forEach(t => l.push('Conferir: ' + t));
     $('avisos').textContent = ''; l.forEach(t => $('avisos').append(el('div', { className: 'aviso', textContent: t })));
   }
   async function copiar() {

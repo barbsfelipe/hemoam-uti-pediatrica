@@ -154,7 +154,8 @@
       const t = ctx.texto || '', it = PARECERES.filter(p => !p[0].test(t)).map(p => 'Solicitar avaliação: ' + p[1] + ' (sem registro)');
       const ex = DIAGNOSTICO.filter(p => !p[0].test(t)).map(p => p[1]);
       if (ex.length) it.push('Exames do diagnóstico sem registro: ' + ex.join(', '));
-      if (dia <= 5) CONDICIONAIS.forEach(x => it.push(x));
+      const sexo = (/\bSEXO: *([MF])/.exec(t) || [])[1];
+      if (dia <= 5) CONDICIONAIS.filter(x => !(sexo === 'M' && /meninas/.test(x)) && !(sexo === 'F' && /meninos/.test(x))).forEach(x => it.push(x));
       add(dia <= 1 ? 'hoje' : 'atrasado', 'Avaliação do diagnóstico (D0)', it);
     }
     DIAS.filter(n => falta(n) === 0).forEach(n => add('hoje', 'D' + n + ' é hoje', pend(n).map(x => x.t)));

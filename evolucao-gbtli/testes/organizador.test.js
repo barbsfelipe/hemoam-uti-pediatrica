@@ -115,14 +115,92 @@ test('cabeçalho: peso, altura e SC em vários formatos',()=>{
 });
 test('cabeçalho: trecho enviado pelo médico preenche o campo, sem repetir a linha',()=>{
   let s=cabDe('# X\nabc').secoes;s=O.acrescentar(s,'cab','PESO: 18 KG ALTURA 110');s=O.acrescentar(s,'cab','sc 0,74 | sexo: m');
-  A.equal(campo(s.cab,'PESO'),'18 KG');A.equal(campo(s.cab,'SC'),'0,74');A.equal(s.cab.match(/PESO/g).length,1);A.match(s.cab,/\nSEXO: M/);
+  A.equal(campo(s.cab,'PESO'),'18 KG');A.equal(campo(s.cab,'SC'),'0,74');A.equal(s.cab.match(/PESO/g).length,1);A.match(s.cab,/\| SEXO: M/);
 });
 test('cabeçalho: não confunde outros dados nem perde texto',()=>{
   const x=cabDe('PACIENTE: FULANO, 12º DIH, LEITO 05, 5 ANOS\nPESO: 18,5 KG | SEXO: M\n# HDA\nPeso 18 kg na admissão, evoluiu bem\n# CONTROLES\nPESO: 17,8 KG\nFC 110 FR 24 PAM 60\n# LAB\nALT 45\n# HPP\n- PESO AO NASCER: 3 KG\n# EM USO\n- HEPARINA SC 50 UI'),s=x.secoes;
   A.equal(campo(s.cab,'DIH'),'12º');A.equal(campo(s.cab,'LEITO'),'05');A.equal(campo(s.cab,'IDADE'),'5 ANOS');A.equal(campo(s.cab,'PESO'),'18,5 KG');A.equal(campo(s.cab,'ALTURA'),'');A.equal(campo(s.cab,'SC'),'');
   A.match(s.hda,/18 KG NA ADMISSÃO/);A.match(s.controles,/PESO: 17,8/);A.match(s.lab,/ALT 45/);A.match(s.hpp,/NASCER: 3 KG/);A.match(s.emuso,/SC 50 UI/);
-  A.deepEqual(x.naoClassificado,['PACIENTE: FULANO','SEXO: M']);
+  A.deepEqual(x.naoClassificado,[]);A.match(s.cab,/SEXO: M/);A.equal(x.fora[0].texto,'PACIENTE: FULANO');
 });
 test('reorganizar a evolução já pronta não duplica nem apaga nada',()=>{
   A.equal(O.montarTexto(O.organizar(T,HOJE).secoes,HOJE),T);
+});
+
+// ---------- modelo antigo do iDoctor (caso fictício) ----------
+const ANTIGA=`# EVOLUÇÃO UTI PEDIÁTRICA – 14/03/26 MANHÃ
+***O QUE ESTIVER EM NEGRITO, NÃO RETIRAR DAS EVOLUÇÕES, PROTOCOLO GBTLI 2021***
+NOME: FULANO // IDADE: 7 ANOS // SEXO: MASCULINO // LEITO: 2 // PESO SECO: 20 KG //
+
+PESO CALÓRICO: 15 KCAL // SC: 0,8 M²  // ALT:120 CM // PESO DA ADMISSÃO NA UTI :21,3 KG
+# DIH: 4°
+# DI UTIP: 1º
+# PROCEDÊNCIA:
+
+ENFERMARIA LEITO 99
+
+# CRONOLOGIA DE INTERNAÇÃO:
+- UTI PEDIATRICA 13-03-26 _____
+# HIPÓTESES DIAGNÓSTICAS:
+- LEUCEMIA LINFOBLÁSTICA AGUDA DE CÉLULAS B (LLA-B).
+# DIAGNÓSTICO DE BASE: LLA B
+# INDUÇÃO GBTLI - 2021 INICIADO EM : 10/03/26
+# DATAS IMPORTANTES PROTOCOLO GBTLI :
+- D0 ( 09/03/26): EXS LAB; PARECER DA CARDIOLOGISTA.
+- D5 (14/03/26): EXS LAB; TROPONINA NA HORA 4, LCR
+OBS: MADIT NAO REALIZADO
+- D12 ( 22/03/26 ): EXS LAB; LCR SE SNC +, CHECAR
+
+SE TEM CRITÉRIOS PARA POSTERGAR
+- D 42 ( 20/04/26): COLETAR EXS
+# HDA:
+CRIANÇA COM FEBRE E
+
+PALIDEZ HÁ DIAS.
+# MEDICAÇÕES EM USO:
+- PROTOCOLO INDUÇÃO - GBTLI 2021- INICIADO EM 10/03/26
+- PREDNISONA (10/03/26- ) INICIAR DESMAME EM 01/04/26
+- CEFEPIME ((09/03 _____ ))
+# EXAMES LABORATORIAIS RELEVANTES:
+- SOROLOGIAS (08/03/26) = NEGATIVAS AS LIBERADAS
+- ECG / ECOCARDIOGRAMA / USG DE ABD: SOLICITADOS
+# CONTROLES 24H: 13/03 A 14/03
+TAX: 36°C  //  FC: 90 BPM
+DH: 2,1 ML/KG/H  //  + 200,5 ML  //  DXT 110 MG/DL  //  DU 1010
+# CONDUTAS:
+MANTENHO VANCOMICINA
+SUSPENDO CEFEPIME
+JEJUM (MADIT PARA DIA 05/03)`;
+const ANTERIOR=`
+Dra. BELTRANA DE TAL
+13/03/2026 20:10
+[Copiar](http://exemplo/x)
+Pediatra / (36) UTI
+# EVOLUÇÃO MÉDICA NOITE
+# DIAGNÓSTICOS ATUAIS
+- TROMBOSE
+# CONTROLES (12H)
+FC: 80
+# CONDUTAS
+- NOITE`;
+const g=O.organizar(ANTIGA,'2026-03-15');
+test('modelo antigo: D1, calendário e seções',()=>{
+  const s=g.secoes;A.equal(g.info.d1,'2026-03-10');A.equal(g.info.data,'2026-03-14');A.deepEqual(g.naoClassificado,[]);
+  A.match(s.cab,/^DIH: 4° \| LEITO: 2 \| IDADE: 7 ANOS \| PESO: 20 KG \(SECO\) \| ALTURA: 120 CM \| SC: 0,8 M² \| DI UTIP: 1º \| SEXO: MASCULINO \| PESO DA ADMISSÃO NA UTI: 21,3 KG \| PCAL: 15 KCAL \| PROCEDÊNCIA: ENFERMARIA LEITO 99$/);
+  A.match(s.cronologia,/13\/03\/26 - ATUAL/);A.equal(s.base.split('\n').length,1);A.equal(s.motivo,'- PROTOCOLO GBTLI 2021 - INÍCIO DA INDUÇÃO EM 10/03/2026');
+  A.match(s.emuso,/CEFEPIME \(09\/03 - \)/);A.doesNotMatch(s.emuso,/GBTLI/);A.equal(s.hda,'CRIANÇA COM FEBRE E PALIDEZ HÁ DIAS.');
+  A.match(s.sorologias,/NEGATIVAS AS LIBERADAS/);A.match(s.imagem,/SOLICITADOS/);A.match(s.acomp,/OBS: MADIT NAO REALIZADO\nD12 \(22\/03\/2026\)/);
+  A.match(s.controles,/^24H: 13\/03 A 14\/03\nTAX: 36°C \/\/ FC: 90 BPM .*DH: 2,1 ML\/KG\/H \/\/ BH: \+200,5 ML .*DU: 1010 \/\/ DXT: 110 MG\/DL$/);
+});
+test('modelo antigo: calendário trocado e instrução ficam visíveis em "fora", e reorganizar não muda nada',()=>{
+  A.deepEqual(g.fora.map(f=>f.motivo.split(',')[0].split(' (')[0]),['Instrução do modelo antigo','Nome do paciente','Calendário antigo']);
+  const t=O.montarTexto(g.secoes,g.info.data);A.equal(O.montarTexto(O.organizar(t,'2026-03-15').secoes,g.info.data),t);
+});
+test('contradições a conferir',()=>{
+  const c=O.conferir(g.secoes,g.info.data,g.info.datas,g.info).join('\n');
+  A.match(c,/fora de MEDICAMENTOS EM USO: VANCOMICINA\./);A.match(c,/CEFEPIME: suspenso/);A.match(c,/05\/03, data que já passou/);A.match(c,/Desmame.*01\/04\/2026.*07\/04\/2026/);A.match(c,/D12 está como 22\/03\/2026.*21\/03\/2026/);
+});
+test('duas evoluções coladas: usa a mais recente, em qualquer ordem, e guarda a outra',()=>{
+  [ANTIGA+'\n'+ANTERIOR,ANTERIOR+'\n'+ANTIGA].forEach(t=>{const x=O.organizar(t,'2026-03-15');
+    A.equal(x.info.outras,1);A.equal(x.info.data,'2026-03-14');A.deepEqual(x.secoes,g.secoes);A.ok(x.fora.some(f=>/TROMBOSE/.test(f.texto)));});
 });
