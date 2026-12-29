@@ -214,5 +214,19 @@ test('dias de internação: outras formas também saem; no meio de frase só avi
     const x=cabDe(t);A.doesNotMatch(O.montarTexto(x.secoes,HOJE),/DIH|D\.I|DI UTI|DE UTI|DIA DE|D\d DE/,t);A.deepEqual(x.naoClassificado,[],t);A.equal(x.fora.length,1,t);});
   const y=cabDe('# EVOLUÇÃO/EXAME FÍSICO\nPACIENTE NO 6º DIH, ESTÁVEL\nHÁ 6 DIAS DE FEBRE');
   A.match(y.secoes.evolucao,/NO 6º DIH, ESTÁVEL/);A.match(O.conferir(y.secoes,HOJE,y.info.datas,y.info).join(),/6º DIH/);
-  A.match(cabDe('# EM USO\n- CEFEPIME D6').secoes.emuso,/CEFEPIME D6/);
+});
+test('dia de antibiótico sai; fica a data de início ou o campo em branco',()=>{
+  const V=' (INÍCIO:      )',em=t=>cabDe('# EM USO\n- '+t).secoes.emuso;
+  [['CEFEPIME D6','CEFEPIME'+V],['CEFEPIME (D6)','CEFEPIME'+V],['D6 DE CEFEPIME','CEFEPIME'+V],['6º DIA DE CEFEPIME','CEFEPIME'+V],['CEFEPIME 6º DIA','CEFEPIME'+V],
+   ['CEFEPIME 50MG/KG 8/8H EV D6','CEFEPIME 50MG/KG 8/8H EV'+V],['CEFEPIME D6/10','CEFEPIME'+V+' - FAZER POR 10 DIAS'],
+   ['CEFEPIME D6 (16/03 - )','CEFEPIME (16/03 - )'],['CEFEPIME (16/03) D6','CEFEPIME (16/03)'],['CEFEPIME (16/03 - D6)','CEFEPIME (16/03 - )'],['CEFEPIME D1 16/03','CEFEPIME 16/03'],['CEFEPIME D1: 16/03','CEFEPIME 16/03'],['CEFEPIME (D6 - 16/03)','CEFEPIME (16/03)'],
+   ['CEFEPIME D6 + VANCOMICINA D3','CEFEPIME'+V+' + VANCOMICINA'+V],['CEFEPIME D6 (21/03)','CEFEPIME D6 (21/03)'],['PREDNISONA D12','PREDNISONA D12'],['DAUNORRUBICINA D5','DAUNORRUBICINA D5'],['CEFEPIME (16/03 - )','CEFEPIME (16/03 - )']
+  ].forEach(([a,b])=>{A.equal(em(a),'- '+b,a);A.equal(em(b),'- '+b,'de novo: '+b);});
+});
+test('dia de antibiótico no texto corrido, avisos e D da quimioterapia intacto',()=>{
+  const x=cabDe('INDUÇÃO GBTLI INICIADO EM 10/03/26\n# EM USO\n- CEFEPIME D6\n# EVOLUÇÃO/EXAME FÍSICO\nAFEBRIL, EM USO DE CEFEPIME D6, NO D12 DO GBTLI.\n# CONDUTAS\n- MANTENHO CEFEPIME (D6)\n- SUSPENDER VANCOMICINA D7\n- MANTENHO CEFEPIME, D12 DO PROTOCOLO HOJE'),s=x.secoes;
+  A.match(s.evolucao,/EM USO DE CEFEPIME, NO D12 DO GBTLI\./);A.match(s.condutas,/- MANTENHO CEFEPIME\n/);A.match(s.condutas,/VANCOMICINA D7/);A.match(s.condutas,/CEFEPIME, D12 DO PROTOCOLO/);A.match(s.acomp,/^D12 \(21/m);
+  const c=O.conferir(s,HOJE,x.info.datas,x.info).join('\n');A.match(c,/CEFEPIME estava como D6, sem data.*16\/03\/2026/);A.match(c,/VANCOMICINA D7/);
+  A.ok(x.fora.some(f=>/CEFEPIME D6/.test(f.texto)));
+  A.doesNotMatch(O.conferir({...s,emuso:'- CEFEPIME (16/03 - )'},HOJE,x.info.datas,x.info).join(),/sem data/);
 });

@@ -483,6 +483,41 @@
     return { datas, antigo, acomp, solto };
   }
 
+  // ---------- dia de antibiótico ----------
+  // "CEFEPIME D6" desatualiza: vale a data de início. O D da quimioterapia não é tocado.
+  const ATB = '(?:CEFEPIME|CEFTRIAXONA|CEFTAZIDIMA(?:[ -]AVIBACTAM)?|CEFAZOLINA|CEFALEXINA|CEFUROXIMA|MEROPENEM|IMIPENEM|ERTAPENEM|VANCOMICINA|TEICOPLANINA|LINEZOLIDA|DAPTOMICINA|PIPERACILINA(?: ?[-+/]? ?TAZOBACTAM)?|PIPE?[ -]?TAZO|TAZOCIN|AMPICILINA(?: ?[-+/]? ?SULBACTAM)?|AMOXICILINA(?: ?[-+/]? ?CLAVULANATO)?|OXACILINA|PENICILINA|AMICACINA|GENTAMICINA|CLINDAMICINA|AZITROMICINA|CLARITROMICINA|CIPROFLOXACINO|LEVOFLOXACINO|(?:BENZOIL)?METRONIDAZOL|POLIMIXINA(?: B)?|COLISTINA|TIGECICLINA|SULFAMETOXAZOL(?: ?[-+/]? ?TRIMETOPRIMA?)?|BACTRIM|SMZ-?TMP|FLUCONAZOL|VORICONAZOL|MICAFUNGINA|CASPOFUNGINA|ANIDULAFUNGINA|ANFOTERICINA(?: B)?(?: LIPOSSOMAL)?|ACICLOVIR|GANCICLOVIR|OSELTAMIVIR|ALBENDAZOL|IVERMECTINA)';
+  const NDIA = '(?:D ?(\\d{1,2})|(\\d{1,2}) ?[ºª°O]? ?DIA)(?![A-Z0-9])';
+  const QT_D = '(?!\\s*(?:D[OAE] )?(?:GBTLI|INDUCAO|PROTOCOLO|QT\\b|QUIMIO))(?!\\s*:(?!\\s*\\d))';
+  const RE_ATB = '(\\b' + ATB + '\\b(?:\\s+(?:\\d[^\\s,;()]*|EV|IV|VO|MG\\S*|G|UI))*(?:\\s*\\(?\\s*' + DT + '(?:\\s*[-–]\\s*(?:' + DT + ')?)?\\s*\\)?)?)(\\s*[-–:,]?\\s*)(\\(?)\\s*' + NDIA +
+    '(?:\\s*(?:\\/|DE)\\s*(\\d{1,2})(?! ?\\/)(?:\\s*DIAS)?)?' + QT_D + '(\\s*\\))?';
+  /** Tira o dia do antibiótico de uma linha. lista: linha de MEDICAMENTOS EM USO, onde a data que falta vira campo em branco. */
+  function tirarDiaAtb(l, lista, hoje, tirado) {
+    if (lista) { // "D6 DE CEFEPIME" -> "CEFEPIME D6"
+      const n = norm(l), m = new RegExp('^(\\W*)(' + NDIA + ')\\s*(?:DE )?(?=' + ATB + '\\b)').exec(n);
+      if (m) { const med = new RegExp('^' + ATB).exec(n.slice(m[0].length))[0], k = m[0].length + med.length; l = m[1] + l.slice(m[0].length, k) + ' D' + (m[3] || m[4]) + l.slice(k); }
+    }
+    let i = 0;
+    for (;;) {
+      const n = norm(l), re = new RegExp(RE_ATB, 'g'); re.lastIndex = i; const m = re.exec(n); if (!m) return l;
+      const dia = +(m[4] || m[5]), ini = m.index, fim = ini + m[0].length, pre = l.slice(ini, ini + m[1].length).trimEnd(), aberto = m[3] && !m[7];
+      let resto = l.slice(fim); i = fim;
+      // Prazo ("suspender cefepime D7") é plano, não contagem: fica, e a página avisa.
+      if (/(SUSPEND|SUSPENS|\bATE\b|COMPLETAR|RETIRAR)[^.;,\n]{0,25}$/.test(n.slice(0, ini))) continue;
+      const total = m[6] ? (lista ? ' - FAZER POR ' : ' POR ') + m[6] + ' DIAS' : '', temData = new RegExp(DT).test(m[1].replace(/\d+\/\d+ ?H/g, ''));
+      let novo;
+      const dep = new RegExp('^\\s*[-–:,]?\\s*(?:EM |DESDE |INICIO:? )?(\\(?\\s*)(' + DT + ')(\\s*[-–]\\s*(?=\\)|$))?').exec(norm(resto));
+      if (temData) novo = pre + (m[7] && !m[3] ? (/[-–]$/.test(pre) ? ' )' : ')') : '') + (aberto ? ' (' : '') + total;
+      else if (dep) {
+        const x = P.dif(hoje, P.lerData(dep[2], hoje) || hoje);
+        if (!(dia <= 1 || dep[3] || x === dia || x + 1 === dia)) continue; // a data pode ser a do próprio D6
+        resto = resto.replace(/^\s*[-–:,]?\s*/, ''); novo = pre + ' ' + (aberto ? '(' : '');
+      } else if (aberto) { resto = resto.replace(/^\s*[-–:,]?\s*/, ''); novo = pre + ' ('; }
+      else novo = pre + (lista ? ' (INÍCIO:      )' : '') + total;
+      tirado.push(l.slice(ini, fim).trim());
+      l = l.slice(0, ini) + novo + resto; i = ini + novo.length;
+    }
+  }
+
   // ---------- contradições a conferir ----------
   const MEDS = 'CEFEPIME|MEROPENEM|VANCOMICINA|TEICOPLANINA|PIPERACILINA|TAZOBACTAM|CEFTRIAXONA|AMICACINA|GENTAMICINA|OXACILINA|(?:BENZOIL)?METRONIDAZOL|POLIMIXINA|LINEZOLIDA|SULFAMETOXAZOL|BACTRIM|FLUCONAZOL|MICAFUNGINA|ANFOTERICINA|VORICONAZOL|ACICLOVIR|ALBENDAZOL|IVERMECTINA|ANLODIPINO|CAPTOPRIL|ENALAPRIL|HIDRALAZINA|ESPIRONOLACTONA|FUROSEMIDA|HIDROCLOROTIAZIDA|PREDNISONA|PREDNISOLONA|DEXAMETASONA|HIDROCORTISONA|ALOPURINOL|RASBURICASE|OMEPRAZOL|HIPER-?H?IDRATACAO|MORFINA|FENTANIL|MIDAZOLAM|CETAMINA|DEXMEDETOMIDINA|NORADRENALINA|ADRENALINA|MILRINONA|DOBUTAMINA|INSULINA|FILGRASTIM|LEVETIRACETAM|FENITOINA';
   const chaveMed = m => m.replace(/^HIPER-?H?IDRATACAO$/, 'HIPER-HIDRATACAO').replace(/^BENZOIL/, '');
@@ -499,6 +534,13 @@
     for (const m of (g('condutas') + '\n' + g('programacao')).matchAll(new RegExp('\\bPARA (?:O )?(?:DIA )?(' + DT + ')', 'g'))) {
       const d = P.lerData(m[1], hoje); if (d && d < hoje) o.push('Programado para ' + m[1] + ', data que já passou.');
     }
+    const todo = SECOES.filter(x => x.id !== 'acomp').map(x => g(x.id)).join('\n');
+    const da = new RegExp(RE_ATB + '|\\b' + NDIA + '\\s*(?:DE )?' + ATB + '\\b').exec(todo);
+    if (da) o.push('Ficou um dia de antibiótico no texto: "' + da[0].trim() + '". Prefira a data.');
+    ((info && info.atb) || []).forEach(t => {
+      const med = new RegExp(ATB).exec(norm(t))[0], n = +new RegExp(NDIA).exec(norm(t)).slice(1).find(Boolean), l = g('emuso').split('\n').find(x => x.includes(med));
+      if (!l || !new RegExp(DT).test(l.replace(/\d+\/\d+ ?H/g, ''))) o.push(med + ' estava como D' + n + ', sem data de início.' + (n ? ' Contando o primeiro dia como D1, seria ' + P.br(P.somar(hoje, 1 - n)) + '; confirme.' : ''));
+    });
     const dias = /\b(?:D ?)?\d{1,3} ?[ºª°]? ?(?:DIH|DI UTIP?|(?:DIAS? )?DE INTERNACAO)\b|\bDIH ?:? ?\d+/.exec(SECOES.map(x => g(x.id)).join('\n'));
     if (dias) o.push('O texto cita "' + dias[0] + '" no meio de uma frase. Prefira a data de internação.');
     const d = P.lerData((/DESMAME[^\n]{0,15}?(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)/.exec(g('emuso')) || [])[1], hoje);
@@ -592,11 +634,14 @@
       fora.push({ motivo: 'Dias de internação (o modelo usa a data, na cronologia)', texto: dias.map(k => k + ': ' + cab[k]).join('\n') });
       if (!cx.cronologia.some(l => P.lerData(l, hoje))) dias.forEach(k => { const x = P.lerData(cab[k], hoje); if (x) cx.cronologia.push('- ' + (k === 'DIH' ? 'INTERNAÇÃO HOSPITALAR' : 'UTI PEDIÁTRICA') + ' ' + P.br(x) + ' - ATUAL'); });
     }
+    const atb = [];
+    ['emuso', 'utilizados', 'condutas', 'programacao', 'atuais', 'evolucao', 'hda'].forEach(id => { cx[id] = cx[id].map(l => tirarDiaAtb(l, id === 'emuso', hoje, atb)); });
+    if (atb.length) fora.push({ motivo: 'Dia de antibiótico (o modelo usa a data de início)', texto: atb.join('\n') });
     const secoes = {};
     SECOES.forEach(s => { secoes[s.id] = s.id === 'cab' ? montarCab(cab) : s.id === 'acomp' ? montarAcomp(ac, datas) : montarSecao(s.id, cx[s.id]); });
     const auto = linhasAuto(datas, hoje);
     if (auto.length) secoes.programacao += '\n' + auto.join('\n');
-    return { secoes, naoClassificado: nc, fora, info: { agenda: ag.datas, outras: pre.outras, data: hoje, dataNoTexto: !!data, d1: d.d1, d1Opcoes: d.opcoes, d1Calculado: d.calculado, datas, risco, citaGBTLI: /GB?TLI|GLBTI|GBLTI/.test(norm(texto)) } };
+    return { secoes, naoClassificado: nc, fora, info: { atb, agenda: ag.datas, outras: pre.outras, data: hoje, dataNoTexto: !!data, d1: d.d1, d1Opcoes: d.opcoes, d1Calculado: d.calculado, datas, risco, citaGBTLI: /GB?TLI|GLBTI|GBLTI/.test(norm(texto)) } };
   }
   const NOME_RISCO = { baixo: 'BAIXO RISCO', 'baixo-provisorio': 'BAIXO RISCO PROVISÓRIO', 'baixo-verdadeiro': 'BAIXO RISCO VERDADEIRO', intermediario: 'RISCO INTERMEDIÁRIO', alto: 'ALTO RISCO' };
 
