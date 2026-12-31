@@ -68,7 +68,7 @@ fazer hoje; próximos 2 dias. Incluem exames, avaliações e pareceres da Parte 
   valor e a data usados; dá para corrigir na tela. Se um critério for atendido, alerta para postergar a daunorrubicina. Se faltar dado, diz qual e não conclui que está ausente.
 - DRM do D19 >= 0,1%: alerta de PEG no D42.
 - Exames condicionados a risco, SNC, PLT, leucócitos ou genética mostram a condição quando faltar o dado.
-- D49 em baixo risco: "confirmar com a hematologia", conforme a pendência do documento.
+- D49 em baixo risco: só exames gerais, sem LCR, mielograma e DRM (confirmado em 31/12/2026).
 - Depois do D49: avisa que a ferramenta cobre só a indução.
 - PROGRAMAÇÃO recebe a próxima etapa com data. Alerta nunca vira CONDUTA sozinho.
 
@@ -82,4 +82,4 @@ fazer hoje; próximos 2 dias. Incluem exames, avaliações e pareceres da Parte 
 ## Pendente
 - Uma ou duas evoluções reais, sem identificação, para ajustar os sinônimos. Não entram no repositório,
   que é público; os testes usam exemplos fictícios.
-- Confirmação do D49 com a hematologia.
+- D49 em baixo risco: resolvido em 31/12/2026 (só exames gerais).

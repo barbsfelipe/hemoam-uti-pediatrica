@@ -100,9 +100,12 @@
     else if (n === 37) gerais();
     else if (n === 42) gerais();
     else if (n === 49) {
-      const cond = r === 'alto' || r === 'intermediario' ? '' :
-        (r ? ' (baixo risco: confirmar com a hematologia, os documentos divergem)' : ' (se risco intermediário ou alto; em baixo risco, confirmar com a hematologia)');
-      põe('LCR' + cond, 'lcr'); põe('Mielograma' + cond, 'mielo'); põe('DRM' + cond, 'drm'); gerais();
+// Confirmado pelo médico responsável em 31/12/2026: baixo risco faz só os exames gerais no D49.
+      if (!r || r === 'alto' || r === 'intermediario') {
+        const cond = r ? '' : ' (só se risco intermediário ou alto)';
+        põe('LCR' + cond, 'lcr'); põe('Mielograma' + cond, 'mielo'); põe('DRM' + cond, 'drm');
+      }
+      gerais();
     }
     return i;
   }

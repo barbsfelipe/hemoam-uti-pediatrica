@@ -42,7 +42,12 @@ test('DRM',()=>{
 });
 test('D49 e D26 por risco',()=>{
   const d=r=>tudo(P.alertas(ctx({hoje:'2026-04-27',risco:r})).filter(x=>x.nivel==='hoje'));
-  A.match(d('baixo'),/confirmar com a hematologia/i); A.doesNotMatch(d('alto'),/confirmar com a hematologia/i);
+  ['baixo','baixo-provisorio','baixo-verdadeiro'].forEach(r=>{
+    A.match(d(r),/Exames gerais/);A.doesNotMatch(d(r),/LCR|Mielograma|DRM/);
+    A.equal(P.alertas(ctx({hoje:'2026-04-28',risco:r})).filter(x=>/^D49/.test(x.titulo)).length,0);
+  });
+  ['alto','intermediario'].forEach(r=>{A.match(d(r),/LCR[\s\S]*Mielograma[\s\S]*DRM/);A.doesNotMatch(d(r),/só se risco/);});
+  A.match(d(null),/LCR \(só se risco intermediário ou alto\)/);
   const e=r=>tudo(P.alertas(ctx({hoje:'2026-04-04',risco:r,crit:{leuco:1000,neutro:300}})).filter(x=>x.nivel==='hoje'));
   A.match(e('baixo-verdadeiro'),/Mielograma/); A.doesNotMatch(e('alto'),/Mielograma/);
 });
